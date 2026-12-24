@@ -1,3 +1,4 @@
+import contextlib
 import http.client
 import json
 import socket
@@ -14,7 +15,11 @@ class ApiTest(unittest.TestCase):
         client, worker = socket.socketpair()
         with client, worker:
             client.settimeout(20)
-            thread = threading.Thread(target=server.Handler, args=(worker, ('local', 1), None))
+            def serve():
+                server.Handler(worker, ('local', 1), None)
+                with contextlib.suppress(OSError):
+                    worker.shutdown(socket.SHUT_WR)
+            thread = threading.Thread(target=serve)
             thread.start()
             conn = http.client.HTTPConnection(server.host)
             conn.sock = client
@@ -26,6 +31,15 @@ class ApiTest(unittest.TestCase):
             thread.join()
             self.assertEqual(response.status, status)
             return data
+
+    def test_missing_asset(self):
+        with tempfile.TemporaryDirectory() as folder:
+            server.host = '127.0.0.1:3333'
+            root, server.ROOT = server.ROOT, Path(folder)
+            try:
+                self.assertEqual(self.request('', status=400), b'false')
+            finally:
+                server.ROOT = root
 
     def test_workflow(self):
         with tempfile.TemporaryDirectory() as folder:

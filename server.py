@@ -26,9 +26,11 @@ class Handler(BaseHTTPRequestHandler):
         file = isinstance(data, Path)
         if not file and not isinstance(data, bytes):
             data = json.dumps(data).encode()
+        # Measure before sending the status line, so a missing file can still get a clean 400.
+        size = data.stat().st_size if file else len(data)
         self.send_response(status)
         self.send_header('Content-Type', mime)
-        self.send_header('Content-Length', str(data.stat().st_size if file else len(data)))
+        self.send_header('Content-Length', str(size))
         self.send_header('Cache-Control', 'no-store')
         self.send_header('Referrer-Policy', 'same-origin')
         self.send_header('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
@@ -61,8 +63,6 @@ class Handler(BaseHTTPRequestHandler):
                     with LOCK:
                         data = engine.frame(source, float(params['t'][0]),
                                             int(params['s'][0]), int(params['x'][0]))
-                        if not data:
-                            data = engine.frame(source, 0, int(params['s'][0]), int(params['x'][0]))
                     return self.reply(data, 'image/jpeg')
             elif self.headers.get('Origin') == 'http://' + host:
                 with LOCK:
