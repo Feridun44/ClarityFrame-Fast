@@ -1,0 +1,44 @@
+import http.client
+import json
+import socket
+import subprocess
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+import server
+
+
+class ApiTest(unittest.TestCase):
+    def request(self, route, body=None, status=200):
+        client, worker = socket.socketpair()
+        with client, worker:
+            client.settimeout(20)
+            thread = threading.Thread(target=server.Handler, args=(worker, ('local', 1), None))
+            thread.start()
+            conn = http.client.HTTPConnection(server.host)
+            conn.sock = client
+            conn.request('POST' if body is not None else 'GET',
+                         '/' + server.TOKEN + '/' + route, body,
+                         {'Origin': 'http://' + server.host})
+            response = conn.getresponse()
+            data = response.read()
+            thread.join()
+            self.assertEqual(response.status, status)
+            return data
+
+    def test_workflow(self):
+        with tempfile.TemporaryDirectory() as folder:
+            server.host = '127.0.0.1:3333'
+            server.source = Path(folder) / 'input'
+            server.target = Path(folder) / 'output.mp4'
+            clip = Path(folder) / 'test.mp4'
+            subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i',
+                            'testsrc2=size=160x120:rate=10', '-t', '1', str(clip)], check=True)
+            self.assertIn(b'ClarityFrame', self.request(''))
+            self.assertEqual(json.loads(self.request('upload', clip.read_bytes()))['height'], 120)
+            self.request('upload', b'broken', 400)
+            self.assertTrue(self.request('frame?t=0.2&s=60&x=1').startswith(b'\xff\xd8'))
+            self.request('export?s=60&x=1', b'')
+            self.assertEqual(self.request('progress'), b'100')
+            self.assertIn(b'ftyp', self.request('result')[:16])

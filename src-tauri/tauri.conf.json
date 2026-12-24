@@ -1,0 +1,8 @@
+{
+  "productName":"ClarityFrame",
+  "version":"0.1.0",
+  "identifier":"app.clarityframe.desktop",
+  "build":{"frontendDist":"../dist"},
+  "app":{"windows":[]},
+  "bundle":{"active":false}
+}

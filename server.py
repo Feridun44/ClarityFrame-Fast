@@ -1,0 +1,132 @@
+import json
+import secrets
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit, parse_qs
+
+import engine
+
+ROOT = Path(__file__).resolve().parent / 'dist'
+TOKEN = secrets.token_urlsafe(32)
+LOCK = threading.Lock()
+progress = 0
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def reply(self, data, mime='application/json', status=200):
+        file = isinstance(data, Path)
+        if not file and not isinstance(data, bytes):
+            data = json.dumps(data).encode()
+        self.send_response(status)
+        self.send_header('Content-Type', mime)
+        self.send_header('Content-Length', str(data.stat().st_size if file else len(data)))
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('Referrer-Policy', 'same-origin')
+        self.send_header('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+        if mime == 'video/mp4':
+            self.send_header('Content-Disposition', 'attachment; filename="ClarityFrame.mp4"')
+        self.end_headers()
+        if file:
+            with data.open('rb') as source:
+                shutil.copyfileobj(source, self.wfile)
+        else:
+            self.wfile.write(data)
+
+    def do_GET(self):
+        url = urlsplit(self.path)
+        if self.headers.get('Host') != host or not url.path.startswith('/' + TOKEN + '/'):
+            return self.send_error(404)
+        route = url.path.split('/', 2)[2]
+        params = parse_qs(url.query)
+        try:
+            if self.command == 'GET':
+                if route in ('', 'app.js', 'app.css'):
+                    return self.reply(ROOT / (route or 'index.html'),
+                                      {'': 'text/html; charset=utf-8', 'app.js': 'text/javascript',
+                                       'app.css': 'text/css'}[route])
+                if route == 'progress':
+                    return self.reply(progress)
+                if route == 'result':
+                    return self.reply(target, 'video/mp4')
+                if route == 'frame':
+                    with LOCK:
+                        data = engine.frame(source, float(params['t'][0]),
+                                            int(params['s'][0]), int(params['x'][0]))
+                        if not data:
+                            data = engine.frame(source, 0, int(params['s'][0]), int(params['x'][0]))
+                    return self.reply(data, 'image/jpeg')
+            elif self.headers.get('Origin') == 'http://' + host:
+                with LOCK:
+                    if route == 'upload':
+                        return self.upload()
+                    if route == 'export':
+                        return self.encode(params)
+            self.send_error(404)
+        except (ValueError, KeyError, OSError, subprocess.SubprocessError):
+            self.reply(False, status=400)
+
+    do_POST = do_GET
+
+    def upload(self):
+        remaining = int(self.headers['Content-Length'] or 0)
+        if remaining <= 0 or remaining > shutil.disk_usage(source.parent).free:
+            raise ValueError()
+        incoming = source.with_suffix('.part')
+        try:
+            with incoming.open('wb') as output:
+                while remaining:
+                    block = self.rfile.read(min(remaining, 1024*1024))
+                    if not block:
+                        raise ValueError()
+                    output.write(block)
+                    remaining -= len(block)
+            info = engine.probe(incoming)
+            incoming.replace(source)
+            self.reply(info)
+        finally:
+            incoming.unlink(missing_ok=True)
+
+    def encode(self, params):
+        global progress
+        progress = 0
+        duration = engine.probe(source)['duration']
+
+        def update(seconds):
+            global progress
+            progress = min(99, int(100 * seconds / duration))
+
+        temp = target.with_name('processing.mp4')
+        temp.unlink(missing_ok=True)
+        engine.export(source, temp, int(params['s'][0]), int(params['x'][0]), update)
+        temp.replace(target)
+        progress = 100
+        self.reply(True)
+
+
+if __name__ == '__main__':
+    with tempfile.TemporaryDirectory() as directory, ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
+        source = Path(directory) / 'input'
+        target = Path(directory) / 'output.mp4'
+        host = f'127.0.0.1:{server.server_port}'
+        address = f'http://{host}/{TOKEN}/'
+        print(address, flush=True)
+        if '--headless' not in sys.argv:
+            webbrowser.open(address)
+        if '--desktop' in sys.argv:
+            def watch():
+                sys.stdin.read()
+                server.shutdown()
+            threading.Thread(target=watch, daemon=True).start()
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass

@@ -1,0 +1,19 @@
+{
+  "name": "clarityframe",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "node build.cjs",
+    "start": "npm run build && python3 server.py",
+    "test": "python3 -m unittest",
+    "lint": "python3 -m compileall -q engine.py server.py test_engine.py test_http.py && python3 -m tabnanny engine.py && node node_modules/prettier/bin/prettier.cjs --check src build.cjs && node build.cjs && node --check dist/app.js"
+  },
+  "dependencies": {
+    "react": "19.2.1",
+    "react-dom": "19.2.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "prettier": "3.8.1"
+  }
+}
