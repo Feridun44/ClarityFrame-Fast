@@ -93,7 +93,7 @@ class EgitimTest(unittest.TestCase):
         def calis(ad, *duraklar):
             for d in duraklar:
                 egit(Diziler(self.kok / "k", 3, kare=4, boy=32), self.kok / "ilk.pt", self.kok / ad, 8,
-                     dur=d, algi=torch.nn.L1Loss(), yigin=2, cihaz="cpu", kayit=4, ara=4, isinma=2, ayirt_kanal=8, ince=4)
+                     dur=d, yigin=2, cihaz="cpu", kayit=4, ara=4, isinma=2, ayirt_kanal=8, ince=4)
             return torch.load(self.kok / ad, weights_only=True)
         tam, iki = calis("tam.pt", 8), calis("iki.pt", 4, 8)
         for grup in ("model", "ham", "ayirt"):
@@ -102,7 +102,7 @@ class EgitimTest(unittest.TestCase):
         self.assertFalse(all(torch.equal(ilk[a], tam["ham"][a]) for a in ilk))
         with self.assertRaises(ValueError):  # Başka kliplerle sürdürülemez.
             egit(Diziler(self.kok / "m", 3, kare=4, boy=32), self.kok / "ilk.pt", self.kok / "iki.pt", 8,
-                 algi=torch.nn.L1Loss(), yigin=2, cihaz="cpu", isinma=2, ayirt_kanal=8, ince=4)
+                 yigin=2, cihaz="cpu", isinma=2, ayirt_kanal=8, ince=4)
         yukle(self.kok / "tam.pt", "cpu")
         yukle(self.kok / "tam-00004.pt", "cpu")
 

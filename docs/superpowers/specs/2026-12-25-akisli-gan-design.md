@@ -24,3 +24,9 @@ Hız değişmez. İsviçre çifti yalnızca son testte kullanılır, ayar seçim
 **Değişiklik (kısa deneme sonrası):** 1.500 adımda 3 piksellik ızgara güçlendi. Ağın çıktısı
 PixelShuffle'dan sonra hiç birleştirilmiyordu. Çıktı boyutunda 8 kanallı bir düzeltme eklendi
 (kare başına yaklaşık 21 ms) ve `izgara` ölçümü karşılaştırmaya girdi.
+
+**Değişiklik (kayıp deneyi sonrası):** Düzeltme katmanı ızgarayı tek başına gidermedi. 300 adımlık
+kollarda VGG kaybı ızgarayı artırdı (0,117 -> 0,196) ve dokuyu azalttı (6,3 -> 5,1). Yalnız GAN
+dokuyu artırdı (7,4), ızgarayı az değiştirdi (0,137). VGG kaybı çıkarıldı.
+Eğitime altı videonun gerçek YouTube 480p/144p ve 1080p/4K çiftleri eklendi. Yedinci video (y02)
+yalnızca doğrulamadadır.

@@ -1,6 +1,6 @@
 """python -m hizli.train_gan --basla akisli.pt --adim TOPLAM --cikti YOL
 
-Akışlı modeli doku (VGG, GAN) ve titreme kaybıyla sürdürür. Çıktı varsa kaldığı yerden devam eder.
+Akışlı modeli GAN ve titreme kaybıyla sürdürür. Çıktı varsa kaldığı yerden devam eder.
 """
 
 import argparse
@@ -14,14 +14,14 @@ import torch
 import torch.nn.functional as F
 
 from hizli.dataset import Diziler
-from hizli.losses import UAyirt, VGGKaybi, titreme_kaybi
+from hizli.losses import UAyirt, titreme_kaybi
 from hizli.model import AkisliAg
 from hizli.train import gan_agirligi, kaydet
 
-ORNEK = 3  # Her diziden VGG ve GAN'a giren kare sayısı.
+ORNEK = 3  # Her diziden ayırt ediciye giren kare sayısı.
 
 
-def egit(veri, basla, cikti, adim, dur=None, algi=None, yigin=4, cihaz="mps", kayit=250, ara=2500,
+def egit(veri, basla, cikti, adim, dur=None, yigin=4, cihaz="mps", kayit=250, ara=2500,
          hiz=1e-4, titreme=1.0, isinma=500, ayirt_kanal=48,
          ince=8):
     """`dur`: bu çağrının duracağı adım. Her `ara` adımda modelin ayrı bir kopyası kalır."""
@@ -57,7 +57,7 @@ def egit(veri, basla, cikti, adim, dur=None, algi=None, yigin=4, cihaz="mps", ka
         piksel = ((y - hr).square() + 1e-6).sqrt().mean()
         titrek = titreme_kaybi(y - hr, akis)
         p, q = y[:, sec].flatten(0, 1), hr[:, sec].flatten(0, 1)
-        kayip = piksel + titreme * titrek + 0.05 * algi(p, q)
+        kayip = piksel + titreme * titrek
         agirlik = 0
         if no >= isinma:  # Önce ayırt edici öğrenir.
             ayirt.requires_grad_(False)
@@ -105,8 +105,8 @@ if __name__ == "__main__":
     p.add_argument("--cikti", required=True)
     p.add_argument("--kare", type=int, default=10)
     p.add_argument("--yigin", type=int, default=4)
-    p.add_argument("--veri", nargs="+", default=["veri/klip/egitim", "veri/klip-internet/egitim"])
-    p.add_argument("--vgg", default="veri/agirlik/vgg16-397923af.pth")
+    p.add_argument("--veri", nargs="+", default=["veri/klip/egitim", "veri/klip-internet/egitim",
+                                                     "veri/klip-youtube/egitim"])
     a = p.parse_args()
     Path(a.cikti).parent.mkdir(parents=True, exist_ok=True)
-    egit(Diziler(a.veri, 1, a.kare), a.basla, a.cikti, a.adim, a.dur, VGGKaybi(a.vgg).to("mps"), a.yigin)
+    egit(Diziler(a.veri, 1, a.kare), a.basla, a.cikti, a.adim, a.dur, a.yigin)
