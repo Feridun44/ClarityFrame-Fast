@@ -46,6 +46,14 @@ class AkisTest(unittest.TestCase):
         once = (tensor(a) - tensor(b))[ic].abs().mean()
         self.assertLess((h - tensor(b))[ic].abs().mean(), 0.2 * once)
 
+    def test_fast_motion_is_not_a_cut(self):
+        k = np.stack([cv2.normalize(x, None, 0, 255, cv2.NORM_MINMAX) for x in kayan(2, adim=3)])
+        self.assertGreater(cv2.absdiff(*k).mean(), 18)
+        self.assertFalse((akis_bul(k[1], k[0]) == KESME).any())
+        # Dokulu, ama ilgisiz iki kare kesmedir.
+        baska = cv2.normalize(doku(128, 9), None, 0, 255, cv2.NORM_MINMAX)
+        self.assertTrue((akis_bul(baska, k[0]) == KESME).all())
+
     def test_cut_and_first_frame_drop_state(self):
         a, b = np.zeros((64, 64, 3), np.uint8), np.full((64, 64, 3), 200, np.uint8)
         for akis in (akis_bul(b, a), akis_bul(b, None)):

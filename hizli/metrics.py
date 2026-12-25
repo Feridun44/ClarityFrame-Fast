@@ -55,7 +55,8 @@ def _vgg():
     ag = nn.Sequential(*katmanlar)
     agirlik = agirlik_yukle(AGIRLIK)
     ag.load_state_dict({k: agirlik["features." + k] for k in ag.state_dict()})
-    return ag.eval().requires_grad_(False)
+    cihaz = "mps" if torch.backends.mps.is_available() else "cpu"
+    return ag.eval().requires_grad_(False).to(cihaz)
 
 
 def algi(a, b) -> float:
@@ -63,13 +64,14 @@ def algi(a, b) -> float:
     from torch.nn.functional import normalize
 
     ag = _vgg()
+    cihaz = ag[0].weight.device
     with torch.inference_mode():
         ort = torch.tensor([.485, .456, .406])[:, None, None]
         sapma = torch.tensor([.229, .224, .225])[:, None, None]
 
         def ozellikler(rgb):
             x = torch.from_numpy(np.ascontiguousarray(rgb)).permute(2, 0, 1)
-            x = ((x.float()/255 - ort) / sapma).unsqueeze(0)
+            x = ((x.float()/255 - ort) / sapma).unsqueeze(0).to(cihaz)
             for i, katman in enumerate(ag):
                 x = katman(x)
                 if i in (8, 15):  # relu2_2, relu3_3
