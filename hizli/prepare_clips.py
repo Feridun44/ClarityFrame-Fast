@@ -1,4 +1,4 @@
-"""Kaynak başına sekiz klip (20 videoda 5120 kare)."""
+"""Doğrulama kaynağı başına sekiz, eğitim kaynağı başına `--adet` klip."""
 import argparse
 from fractions import Fraction
 import json
@@ -75,7 +75,7 @@ def hazirla(ham, cikti, dogrulama, adet=8, tohum=42):
     isler = {}
     for yol in yollar:
         grup = "dogrulama" if yol.stem in dogrulama else "egitim"
-        for i in range(adet):
+        for i in range(adet if grup == "egitim" else min(adet, 8)):
             ad = f"{yol.stem}_{i:03}"
             hedef = cikti/grup/ad
             if any(p != hedef for p in cikti.glob(f"*/{ad}")):
@@ -106,5 +106,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--ham", type=Path, required=True)
     parser.add_argument("--cikti", type=Path, required=True)
+    parser.add_argument("--adet", type=int, default=8)
     parser.add_argument("--dogrulama", nargs="+", required=True)
     hazirla(**vars(parser.parse_args()))

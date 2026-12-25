@@ -13,7 +13,8 @@ import numpy as np
 import torch
 
 from engine import probe
-from hizli.model import HizliAg
+from hizli.akis import akis_bul
+from hizli.model import AkisliAg, HizliAg
 
 
 def akislar(yol):
@@ -28,16 +29,27 @@ def hedef_boyut(w, h):
 
 
 def yukle(yol, cihaz):
-    net = HizliAg()
-    net.load_state_dict(torch.load(yol, map_location="cpu", weights_only=True)["model"])
+    d = torch.load(yol, map_location="cpu", weights_only=True)
+    net = AkisliAg(**d["mimari"]) if "mimari" in d else HizliAg()
+    net.load_state_dict(d["model"])
+    net.gecmis = (None, None)
     tip = torch.float16 if cihaz == "mps" else torch.float32
     return net.eval().to(cihaz, tip, memory_format=torch.channels_last), tip
 
 
 @torch.inference_mode()
 def buyut(net, tip, kare, cihaz):
+    """Akışlı ağ geçmişi `net.gecmis` içinde tutar: her video için yeniden `yukle`."""
     x = torch.from_numpy(kare).to(cihaz).permute(2, 0, 1)[None].to(tip) / 255
-    y = net(x.contiguous(memory_format=torch.channels_last))[0]
+    x = x.contiguous(memory_format=torch.channels_last)
+    if isinstance(net, AkisliAg):
+        onceki, durum = net.gecmis
+        akis = torch.from_numpy(akis_bul(kare, onceki)).to(cihaz).permute(2, 0, 1)[None]
+        y, durum = net.adim(x, akis, durum)
+        net.gecmis = kare, durum
+    else:
+        y = net(x)
+    y = y[0]
     return (y.clamp(0, 1) * 255).round().byte().permute(1, 2, 0).cpu().numpy()
 
 
