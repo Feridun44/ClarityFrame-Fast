@@ -4,7 +4,9 @@ import cv2
 import numpy as np
 
 from hizli.metrics import AGIRLIK, algi, doku, ssim_y
-from hizli.temporal_metrics import titreme
+import math
+
+from hizli.temporal_metrics import gecerli_ciftler, titreme
 
 
 class Olcum(unittest.TestCase):
@@ -27,6 +29,10 @@ class Olcum(unittest.TestCase):
         a = cv2.GaussianBlur(self.a, (3, 3), 0.8)
         self.assertEqual(titreme([a, a, a]), 0)
         self.assertEqual(titreme([a, a, np.zeros_like(a)]), 0)
+        # Hiç geçerli çift yoksa sonuç kusursuz değil, geçersizdir.
+        self.assertTrue(math.isnan(titreme([a, np.zeros_like(a)])))
+        self.assertEqual(gecerli_ciftler([a, a, np.zeros_like(a)]), [True, False])
+        self.assertTrue(math.isnan(titreme([a, a], [False])))
         klip = np.stack([np.roll(a, i, axis=1) for i in range(6)])
         kirli = klip.astype(float) + self.rng.normal(0, 8, klip.shape)
         self.assertLess(titreme(klip), titreme(kirli.astype(np.uint8)))

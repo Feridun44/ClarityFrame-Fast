@@ -19,12 +19,13 @@ class CompareTest(unittest.TestCase):
             klip(kok / "k", "v01_000")
             klip(kok / "k", "v01_001")
             torch.save({"model": HizliAg().state_dict()}, kok / "bos.pt")
-            ozet = karsilastir(kok / "k", {"bos": kok / "bos.pt"}, kok / "o", cihaz="cpu", kare=4)
+            ozet, videolar = karsilastir(kok / "k", {"bos": kok / "bos.pt"}, kok / "o", cihaz="cpu", kare=4)
             self.assertEqual(set(ozet), {"bikubik", "bos", "orijinal"})
             # Eğitilmemiş ağ bikübiğin aynısıdır, orijinal kendisiyle tam eşleşir.
             self.assertEqual(ozet["bikubik"], ozet["bos"])
             self.assertAlmostEqual(ozet["orijinal"]["ssim"], 1)
             self.assertEqual(ozet["orijinal"]["algi"], 0)
+            self.assertEqual({v for v, _ in videolar}, {"v01"})
             with open(kok / "o/olcum.csv") as f:
                 rows = list(csv.DictReader(f))
             self.assertEqual(len(rows), 6)

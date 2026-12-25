@@ -11,13 +11,16 @@ import torch
 from hizli.infer import buyut, yukle
 from hizli.metrics import algi, doku, ssim_y
 from hizli.model import HizliAg
-from hizli.temporal_metrics import titreme
+from hizli.temporal_metrics import gecerli_ciftler, titreme
 
 OLCULER = ("ssim", "algi", "doku", "titreme")
 
 
 def karsilastir(klipler, modeller, cikti, cihaz="mps", kare=32):
-    """Her klibi her modelle büyütür. Yöntem başına ortalama ölçümleri döndürür."""
+    """Her klibi her modelle büyütür.
+
+    Önce klip, sonra video ortalaması alınır. (yöntem -> ölçüm, (video, yöntem) -> ölçüm) döndürür.
+    """
     cikti = Path(cikti)
     cikti.mkdir(parents=True, exist_ok=True)
     tip = torch.float16 if cihaz == "mps" else torch.float32
@@ -29,9 +32,14 @@ def karsilastir(klipler, modeller, cikti, cihaz="mps", kare=32):
         sonuc = {ad: np.stack([buyut(net, tip, k, cihaz) for k in lr]) for ad, net in aglar.items()}
         sonuc["orijinal"] = hr
         orta = len(hr) // 2
+        # Kesmeler orijinalden bulunur, her yöntem aynı kare çiftleriyle ölçülür.
+        ciftler = gecerli_ciftler(hr)
+        ornek = np.unique(np.linspace(0, len(hr) - 1, 8).round().astype(int))
         for ad, v in sonuc.items():
-            satirlar.append(dict(klip=d.name, yontem=ad, ssim=ssim_y(v[orta], hr[orta]),
-                                 algi=algi(v[orta], hr[orta]), doku=doku(v[orta]), titreme=titreme(v)))
+            satirlar.append(dict(klip=d.name, yontem=ad,
+                                 ssim=np.mean([ssim_y(v[i], hr[i]) for i in ornek]),
+                                 algi=np.mean([algi(v[i], hr[i]) for i in ornek]),
+                                 doku=np.mean([doku(v[i]) for i in ornek]), titreme=titreme(v, ciftler)))
         # Sayfada her videodan bir klip.
         sayfa.setdefault(d.name.rsplit("_", 1)[0], np.hstack([v[orta] for v in sonuc.values()]))
     with open(cikti / "olcum.csv", "w", newline="") as f:
@@ -39,8 +47,12 @@ def karsilastir(klipler, modeller, cikti, cihaz="mps", kare=32):
         w.writeheader()
         w.writerows(satirlar)
     cv2.imwrite(str(cikti / "yanyana.png"), cv2.cvtColor(np.vstack(list(sayfa.values())), cv2.COLOR_RGB2BGR))
-    return {ad: {o: float(np.mean([s[o] for s in satirlar if s["yontem"] == ad])) for o in OLCULER}
-            for ad in [*aglar, "orijinal"]}
+    adlar = [*aglar, "orijinal"]
+    video = {(v, ad): {o: float(np.nanmean([s[o] for s in satirlar if s["yontem"] == ad
+                                            and s["klip"].rsplit("_", 1)[0] == v])) for o in OLCULER}
+             for v in sayfa for ad in adlar}
+    return {ad: {o: float(np.nanmean([video[v, ad][o] for v in sayfa])) for o in OLCULER}
+            for ad in adlar}, video
 
 
 if __name__ == "__main__":
@@ -49,5 +61,6 @@ if __name__ == "__main__":
     p.add_argument("--cikti", required=True)
     p.add_argument("modeller", nargs="+", metavar="ad=yol")
     a = p.parse_args()
-    for ad, o in karsilastir(a.klip, dict(m.split("=", 1) for m in a.modeller), a.cikti).items():
-        print(f"{ad:10s}", *(f"{k}={v:.4f}" for k, v in o.items()))
+    ozet, video = karsilastir(a.klip, dict(m.split("=", 1) for m in a.modeller), a.cikti)
+    for ad, o in [*((" ".join(k), v) for k, v in video.items()), *ozet.items()]:
+        print(f"{ad:14s}", *(f"{k}={v:.4f}" for k, v in o.items()))

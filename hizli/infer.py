@@ -78,7 +78,7 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16):
             if not hatalar:
                 try:
                     yaz.stdin.write(k.tobytes())
-                except OSError as e:
+                except Exception as e:
                     hatalar.append(e)
 
     isler = [threading.Thread(target=f, daemon=True) for f in (okuyucu, yazici)]

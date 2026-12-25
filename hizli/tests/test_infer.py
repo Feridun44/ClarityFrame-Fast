@@ -53,6 +53,21 @@ class InferTest(unittest.TestCase):
         v = self.cevir("480x854", False)[0]
         self.assertEqual(min(v["width"], v["height"]), 1080)
 
+    def test_late_video_stays_in_sync(self):
+        a, g, b = (self.kok / f"gec{k}.mp4" for k in "abc")
+        uret(a, "360x640")
+        subprocess.run(["ffmpeg", "-v", "error", "-itsoffset", "0.5", "-i", str(a), "-i", str(a),
+                        "-map", "0:v", "-map", "1:a", "-c", "copy", str(g)], check=True)
+        calistir(g, b, self.model, cihaz="cpu")
+
+        def bas(yol, tur):
+            z = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", tur, "-show_entries",
+                                         "packet=pts_time", "-of", "csv=p=0", str(yol)], text=True).split()
+            return min(float(x.strip(",")) for x in z), len(z)
+        (v, n), (s, _) = bas(b, "v"), bas(b, "a")
+        # Gecikme ya zaman damgasıyla ya da baştaki kare tekrarıyla korunur.
+        self.assertAlmostEqual(v - s + (n - 10) * 1001 / 30000, 0.5, delta=0.06)
+
     def test_never_overwrites(self):
         a, b = self.kok / "x.mp4", self.kok / "var.mp4"
         uret(a, "360x640", False)
