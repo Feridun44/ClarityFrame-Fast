@@ -23,20 +23,17 @@ ORNEK = 3  # Her diziden ayırt ediciye giren kare sayısı.
 
 def egit(veri, basla, cikti, adim, dur=None, yigin=4, cihaz="mps", kayit=250, ara=2500,
          hiz=1e-4, titreme=1.0, izgara=2.0, isinma=500, ayirt_kanal=48,
-         ince=0, ust=3, gan=0.5):
+         ince=8, gan=0.5):
     """`dur`: bu çağrının duracağı adım. Her `ara` adımda modelin ayrı bir kopyası kalır."""
     cikti = Path(cikti)
     torch.manual_seed(25)
     b = torch.load(basla, map_location="cpu", weights_only=True)
-    net = AkisliAg(**b["mimari"] | dict(ince=ince, ust=ust)).to(cihaz)
+    net = AkisliAg(**b["mimari"] | dict(ince=ince)).to(cihaz)
     eksik = net.load_state_dict(b["model"], strict=False)
-    if eksik.unexpected_keys or any(not k.startswith(("ince_", "ust_")) for k in eksik.missing_keys):
+    if eksik.unexpected_keys or any(not k.startswith("ince_") for k in eksik.missing_keys):
         raise ValueError(f"{basla} uyumsuz: {eksik}")
-    if ust:  # Taban sabit kalır, yalnızca doku katmanı öğrenir.
-        net.govde.requires_grad_(False)
-        net.cikis.requires_grad_(False)
     ayirt = UAyirt(ayirt_kanal).to(cihaz)
-    opt = torch.optim.Adam([p for p in net.parameters() if p.requires_grad], lr=hiz, betas=(0.9, 0.99))
+    opt = torch.optim.Adam(net.parameters(), lr=hiz, betas=(0.9, 0.99))
     ayirt_opt = torch.optim.Adam(ayirt.parameters(), lr=hiz, betas=(0.9, 0.99))
     ort = {k: v.clone() for k, v in net.state_dict().items()}
     liste = hashlib.sha256("\n".join(veri.yollar).encode()).hexdigest()

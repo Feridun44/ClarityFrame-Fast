@@ -45,13 +45,11 @@ class Artik(nn.Module):
 class AkisliAg(nn.Module):
     """Önceki karelerin bilgisini akışla hizalanan bir durumda taşır."""
 
-    def __init__(self, kanal: int = 48, blok: int = 8, ince: int = 0, ust: int = 0):
+    def __init__(self, kanal: int = 48, blok: int = 8, ince: int = 0):
         """`ince`: çıktı boyutunda çalışan düzeltmenin kanal sayısı. Komşu pikselleri birleştirir,
-        PixelShuffle'ın doku eğitiminde bıraktığı 3 piksellik ızgarayı önler.
-        `ust`: doku katmanının blok sayısı. Özellikleri çift doğrusal büyütür, dokuyu tam boyutta çizer.
-        Dokuz konum aynı ağırlıkları kullandığından düz alanda ızgara çizemez."""
+        PixelShuffle'ın doku eğitiminde bıraktığı 3 piksellik ızgarayı önler."""
         super().__init__()
-        self.mimari = dict(kanal=kanal, blok=blok) | (dict(ince=ince) if ince else {}) | (dict(ust=ust) if ust else {})
+        self.mimari = dict(kanal=kanal, blok=blok) | (dict(ince=ince) if ince else {})
         self.kanal = kanal
         self.govde = nn.Sequential(nn.Conv2d(3 + kanal, kanal, 3, padding=1), nn.LeakyReLU(0.1),
                                    *(Artik(kanal) for _ in range(blok)))
@@ -65,25 +63,10 @@ class AkisliAg(nn.Module):
             nn.init.zeros_(son.bias)
             self.ince_govde = nn.Sequential(nn.LeakyReLU(0.1), nn.Conv2d(ince + 3, ince, 3, padding=1),
                                             nn.LeakyReLU(0.1), son)
-        if ust:
-            self.ust_govde = nn.Sequential(*(Artik(kanal) for _ in range(ust)), nn.LeakyReLU(0.1),
-                                           nn.Conv2d(kanal, 16, 3, padding=1))
-            son = nn.Conv2d(16, 3, 3, padding=1)
-            nn.init.zeros_(son.weight)
-            nn.init.zeros_(son.bias)
-            self.ust_son = nn.Sequential(nn.LeakyReLU(0.1), nn.Conv2d(19, 16, 3, padding=1), nn.LeakyReLU(0.1),
-                                         nn.Conv2d(16, 16, 3, padding=1), nn.LeakyReLU(0.1), son)
 
     @property
     def son_katman(self):
-        if "ust" in self.mimari:
-            return self.ust_son[-1]
         return self.ince_govde[-1] if "ince" in self.mimari else self.cikis[0]
-
-    def doku(self, durum, taban):
-        """Çıktıya eklenecek doku. PixelShuffle çıktısını değil, ızgarasız bikübik `taban`ı görür."""
-        b = F.interpolate(self.ust_govde(durum), scale_factor=3, mode="bilinear", align_corners=False)
-        return self.ust_son(torch.cat((b, taban), 1))
 
     def adim(self, x, akis, durum=None):
         """Tek kare. (çıktı, yeni durum) döndürür."""
@@ -94,8 +77,6 @@ class AkisliAg(nn.Module):
         y = taban + self.cikis(durum)
         if "ince" in self.mimari:
             y = y + self.ince_govde(torch.cat((self.ince_giris(durum), y), 1))
-        if "ust" in self.mimari:
-            y = y + self.doku(durum, taban)
         return y, durum
 
     def forward(self, lr, akis):

@@ -75,7 +75,10 @@ class Ayirt(nn.Module):
 
 
 class UAyirt(nn.Module):
-    """Yalnızca eğitimde: her pikselin gerçek görünüp görünmediğini üç ölçekli U-Net ile puanlar."""
+    """Yalnızca eğitimde: her pikselin gerçek görünüp görünmediğini üç ölçekli U-Net ile puanlar.
+
+    Pikselin 3x3 bloktaki yerini de görür: gerçek görüntüde yerin önemi yoktur, ızgaralı görüntüde vardır.
+    """
 
     def __init__(self, kanal=48):
         super().__init__()
@@ -83,7 +86,7 @@ class UAyirt(nn.Module):
             return nn.Sequential(nn.utils.spectral_norm(nn.Conv2d(a, b, 3, adim, 1, bias=False)),
                                  nn.LeakyReLU(0.2))
         k = kanal
-        self.giris = nn.Sequential(nn.Conv2d(3, k, 3, padding=1), nn.LeakyReLU(0.2))
+        self.giris = nn.Sequential(nn.Conv2d(30, k, 3, padding=1), nn.LeakyReLU(0.2))
         self.in1, self.in2, self.in3 = c(k, 2 * k, 2), c(2 * k, 4 * k, 2), c(4 * k, 4 * k, 2)
         self.cik3, self.cik2, self.cik1 = c(4 * k, 4 * k), c(4 * k, 2 * k), c(2 * k, k)
         self.son = nn.Sequential(c(k, k), nn.Conv2d(k, 1, 3, padding=1))
@@ -91,7 +94,10 @@ class UAyirt(nn.Module):
     def forward(self, x):
         def b(v):
             return F.interpolate(v, scale_factor=2, mode="bilinear", align_corners=False)
-        a = self.giris(x * 2 - 1)
+        x = x * 2 - 1
+        h, w = x.shape[-2:]
+        yer = torch.arange(h, device=x.device)[:, None] % 3 * 3 + torch.arange(w, device=x.device) % 3
+        a = self.giris(torch.cat((x, *(x * (yer == i) for i in range(9))), 1))
         b1 = self.in1(a)
         b2 = self.in2(b1)
         y = self.cik3(b(self.in3(b2))) + b2

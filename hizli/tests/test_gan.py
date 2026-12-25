@@ -59,6 +59,15 @@ class KayipTest(unittest.TestCase):
     def test_discriminator_scores_each_pixel(self):
         self.assertEqual(UAyirt(8)(torch.rand(2, 3, 48, 48)).shape, (2, 1, 48, 48))
 
+    def test_discriminator_knows_the_place_in_the_3x3_block(self):
+        torch.manual_seed(0)
+        ayirt, x = UAyirt(8).eval(), torch.rand(1, 3, 240, 240)
+        orta = (..., slice(104, 136), slice(104, 136))
+        # 24, ağın adımının (8) ve bloğun (3) katıdır: puan aynen kayar. 8 kayınca yalnızca blok yeri değişir.
+        fark = [(ayirt(x.roll(k, -1)) - ayirt(x).roll(k, -1))[orta].abs().max().item() for k in (24, 8)]
+        self.assertLess(fark[0], 1e-5)
+        self.assertGreater(fark[1], 1e-3)
+
 
 class InceTest(unittest.TestCase):
     def test_refiner_starts_as_the_old_model(self):
@@ -71,31 +80,6 @@ class InceTest(unittest.TestCase):
         x, a = torch.rand(1, 2, 3, 24, 32), torch.zeros(1, 2, 2, 24, 32)
         self.assertTrue(torch.equal(eski(x, a), yeni(x, a)))
         self.assertNotIn("ince", eski.mimari)
-
-    def test_texture_head_starts_as_the_old_model_and_cannot_draw_a_grid(self):
-        eski = AkisliAg(8, 1)
-        torch.nn.init.normal_(eski.cikis[0].weight, std=0.02)
-        yeni = AkisliAg(8, 1, ust=1)
-        eksik = yeni.load_state_dict(eski.state_dict(), strict=False)
-        self.assertTrue(all(k.startswith("ust_") for k in eksik.missing_keys))
-        x, a = torch.rand(1, 2, 3, 24, 32), torch.zeros(1, 2, 2, 24, 32)
-        self.assertTrue(torch.equal(eski(x, a), yeni(x, a)))
-        # Düz alanda, ağırlıklar ne olursa olsun, katmanın eklediği fark sabittir.
-        torch.nn.init.normal_(yeni.ust_son[-1].weight)
-        ek = yeni.doku(torch.ones(1, 8, 24, 32) * torch.randn(1, 8, 1, 1), torch.full((1, 3, 72, 96), 0.4))
-        self.assertLess(ek[..., 24:48, 24:48].std((-1, -2)).max().item(), 1e-5)
-
-    def test_texture_head_never_sees_the_pixelshuffle_grid(self):
-        net = AkisliAg(8, 1, ust=1)
-        torch.nn.init.normal_(net.ust_son[-1].weight)
-        x, a = torch.rand(1, 3, 24, 32), torch.zeros(1, 2, 24, 32)
-        ek = net.adim(x, a)[0]
-        izli = torch.zeros(27)
-        izli[::9] = 0.1  # Tabana sabit bir ızgara ekler.
-        net.cikis[0].bias.data += izli
-        fark = net.adim(x, a)[0] - ek
-        beklenen = torch.nn.functional.pixel_shuffle(izli.view(1, 27, 1, 1).expand(1, 27, 24, 32), 3)
-        self.assertTrue(torch.allclose(fark, beklenen, atol=1e-5))  # Katman ızgarayı güçlendirmez.
 
     def test_grid_metric(self):
         k = doku(192)
@@ -125,17 +109,14 @@ class EgitimTest(unittest.TestCase):
         def calis(ad, *duraklar):
             for d in duraklar:
                 egit(Diziler(self.kok / "k", 3, kare=4, boy=32), self.kok / "ilk.pt", self.kok / ad, 8,
-                     dur=d, yigin=2, cihaz="cpu", kayit=4, ara=4, isinma=2, ayirt_kanal=8, ust=1)
+                     dur=d, yigin=2, cihaz="cpu", kayit=4, ara=4, isinma=2, ayirt_kanal=8)
             return torch.load(self.kok / ad, weights_only=True)
         tam, iki = calis("tam.pt", 8), calis("iki.pt", 4, 8)
         for grup in ("model", "ham", "ayirt"):
             self.assertTrue(all(torch.equal(tam[grup][a], iki[grup][a]) for a in tam[grup]), grup)
-        ilk = torch.load(self.kok / "ilk.pt", weights_only=True)["model"]
-        self.assertTrue(all(torch.equal(ilk[a], tam["ham"][a]) for a in ilk))  # Taban sabittir.
-        self.assertGreater(tam["ham"]["ust_son.5.weight"].abs().max().item(), 0)
         with self.assertRaises(ValueError):  # Başka kliplerle sürdürülemez.
             egit(Diziler(self.kok / "m", 3, kare=4, boy=32), self.kok / "ilk.pt", self.kok / "iki.pt", 8,
-                 yigin=2, cihaz="cpu", isinma=2, ayirt_kanal=8, ust=1)
+                 yigin=2, cihaz="cpu", isinma=2, ayirt_kanal=8)
         yukle(self.kok / "tam.pt", "cpu")
         yukle(self.kok / "tam-00004.pt", "cpu")
 
@@ -143,7 +124,7 @@ class EgitimTest(unittest.TestCase):
     def test_other_settings_cannot_resume(self):
         def calis(dur, **ek):
             egit(Diziler(self.kok / "k", 3, kare=4, boy=32), self.kok / "ilk.pt", self.kok / "e.pt", 4,
-                 dur=dur, yigin=2, cihaz="cpu", isinma=2, ayirt_kanal=8, ust=1, **ek)
+                 dur=dur, yigin=2, cihaz="cpu", isinma=2, ayirt_kanal=8, **ek)
         calis(2)
         for ek in (dict(gan=1.0), dict(izgara=0.0), dict(titreme=0.5)):
             with self.assertRaises(ValueError):
