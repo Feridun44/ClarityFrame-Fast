@@ -56,7 +56,9 @@ def internet(kareler, rng):
              crf=int(rng.integers(18, 29)), bpp=float(np.exp(rng.uniform(np.log(.02), np.log(.1)))))
     lr = _kucult(_h264(kareler, "-preset", "veryfast", "-crf", a["crf"]), a["filtre"], a["sigma"])
     _, h, w, _ = lr.shape
-    hiz = round(a["bpp"] * w * h * 25)  # Ham girdinin varsayılan hızı 25 kare/sn.
+    # Ham girdi 25 kare/sn sayılır. Kısa klip pahalı ilk karesini uzun video gibi yayamaz:
+    # sekiz videoda aynı PSNR için ortalama 1,6 kat bit gerekti.
+    hiz = round(1.6 * a["bpp"] * w * h * 25)
     return _h264(lr, "-profile:v", "high444" if w%2 or h%2 else "main", "-b:v", hiz,
                  "-maxrate", 2 * hiz, "-bufsize", 4 * hiz), a
 
