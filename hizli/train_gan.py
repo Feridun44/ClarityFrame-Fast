@@ -23,7 +23,7 @@ ORNEK = 3  # Her diziden ayırt ediciye giren kare sayısı.
 
 def egit(veri, basla, cikti, adim, dur=None, yigin=4, cihaz="mps", kayit=250, ara=2500,
          hiz=1e-4, titreme=1.0, izgara=2.0, isinma=500, ayirt_kanal=48,
-         ince=8, gan=0.5):
+         ince=8, gan=0.5, guven=False):
     """`dur`: bu çağrının duracağı adım. Her `ara` adımda modelin ayrı bir kopyası kalır."""
     cikti = Path(cikti)
     torch.manual_seed(25)
@@ -38,7 +38,7 @@ def egit(veri, basla, cikti, adim, dur=None, yigin=4, cihaz="mps", kayit=250, ar
     ort = {k: v.clone() for k, v in net.state_dict().items()}
     liste = hashlib.sha256("\n".join(veri.yollar).encode()).hexdigest()
     no, ayar = 0, dict(kare=veri.kare, boy=veri.boy, yigin=yigin, liste=liste, hiz=hiz, titreme=titreme,
-                       isinma=isinma, gan=gan, izgara=izgara)
+                       isinma=isinma, gan=gan, izgara=izgara, guven=guven)
     if cikti.exists():
         d = torch.load(cikti, map_location=cihaz, weights_only=True)
         if d["mimari"] != net.mimari or d["toplam"] != adim or d["ayar"] != ayar:
@@ -56,7 +56,7 @@ def egit(veri, basla, cikti, adim, dur=None, yigin=4, cihaz="mps", kayit=250, ar
         sec = veri.rng.choice(lr.shape[1], ORNEK, replace=False).tolist()
         y = net(lr, akis)
         piksel = ((y - hr).square() + 1e-6).sqrt().mean()
-        titrek = titreme_kaybi(y - hr, akis)
+        titrek = titreme_kaybi(y - hr, akis, lr if guven else None)
         p, q = y[:, sec].flatten(0, 1), hr[:, sec].flatten(0, 1)
         kayip = piksel + titreme * titrek
         agirlik = 0
@@ -108,9 +108,10 @@ if __name__ == "__main__":
     p.add_argument("--cikti", required=True)
     p.add_argument("--kare", type=int, default=10)
     p.add_argument("--gan", type=float, default=0.5)
+    p.add_argument("--guven", action="store_true", help="hareketin yanlış tahmin edildiği yerde titreme cezasını azalt")
     p.add_argument("--yigin", type=int, default=4)
     p.add_argument("--veri", nargs="+", default=["veri/klip/egitim", "veri/klip-internet/egitim",
                                                      "veri/klip-youtube/egitim"])
     a = p.parse_args()
     Path(a.cikti).parent.mkdir(parents=True, exist_ok=True)
-    egit(Diziler(a.veri, 1, a.kare), a.basla, a.cikti, a.adim, a.dur, a.yigin, gan=a.gan)
+    egit(Diziler(a.veri, 1, a.kare), a.basla, a.cikti, a.adim, a.dur, a.yigin, gan=a.gan, guven=a.guven)

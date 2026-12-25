@@ -45,6 +45,17 @@ class KayipTest(unittest.TestCase):
         sakin = titreme_kaybi(dizi, akis)
         self.assertLess(sakin.item(), 0.4 * titreme_kaybi(titrek, akis).item())
 
+    def test_wrong_motion_is_not_punished(self):
+        torch.manual_seed(0)
+        akis = torch.zeros(1, 2, 2, 16, 16)
+        akis[:, 0] = KESME
+        hata = torch.rand(1, 2, 3, 48, 48)
+        lr = torch.full((1, 2, 3, 16, 16), 0.5)
+        tam = titreme_kaybi(hata, akis).item()
+        self.assertAlmostEqual(titreme_kaybi(hata, akis, lr).item(), tam, places=5)  # Akış doğruysa ceza aynı.
+        lr[:, 1, :, :, 8:] = 0.9  # Sağ yarı önceki kareyle uyuşmuyor.
+        self.assertAlmostEqual(titreme_kaybi(hata, akis, lr).item() / tam, 0.5, delta=0.07)
+
     def test_cut_is_ignored(self):
         akis = torch.full((1, 2, 2, 16, 16), KESME)
         self.assertLess(titreme_kaybi(torch.rand(1, 2, 3, 48, 48), akis).item(), 2e-3)
@@ -126,7 +137,7 @@ class EgitimTest(unittest.TestCase):
             egit(Diziler(self.kok / "k", 3, kare=4, boy=32), self.kok / "ilk.pt", self.kok / "e.pt", 4,
                  dur=dur, yigin=2, cihaz="cpu", isinma=2, ayirt_kanal=8, **ek)
         calis(2)
-        for ek in (dict(gan=1.0), dict(izgara=0.0), dict(titreme=0.5)):
+        for ek in (dict(gan=1.0), dict(izgara=0.0), dict(titreme=0.5), dict(guven=True)):
             with self.assertRaises(ValueError):
                 calis(4, **ek)
 

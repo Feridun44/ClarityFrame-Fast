@@ -105,14 +105,22 @@ class UAyirt(nn.Module):
         return self.son(self.cik1(b(y)) + a)
 
 
-def titreme_kaybi(hata, akis):
-    """Hata (n, t, 3, 3h, 3w) düşük çözünürlüklü akışla (n, t, 2, h, w) taşınınca değişmemeli."""
+def titreme_kaybi(hata, akis, lr=None):
+    """Hata (n, t, 3, 3h, 3w) düşük çözünürlüklü akışla (n, t, 2, h, w) taşınınca değişmemeli.
+
+    `lr` (n, t, 3, h, w) verilirse akışın girdiyi açıklayamadığı yerde ceza azalır: orada kıyas yanlış pikselledir.
+    """
     a = akis[:, 1:].flatten(0, 1)
     gecerli = (a.abs() < 1000).all(1, keepdim=True).float()
     b = F.interpolate(a, scale_factor=3, mode="bilinear", align_corners=False) * 3
     onceki, simdi = hata[:, :-1].flatten(0, 1), hata[:, 1:].flatten(0, 1)
     # Karenin dışından gelen pikselin önceki değeri yoktur.
     maske = hizala(torch.ones_like(simdi[:, :1]), b) * F.interpolate(gecerli, scale_factor=3)
+    if lr is not None:
+        # Ölçülen: LR farkı 3 gri seviyenin altındayken akış doğru, 12'nin üstündeyken (piksellerin %5'i) yanlış.
+        f = (lr[:, 1:].flatten(0, 1) - hizala(lr[:, :-1].flatten(0, 1), a)).abs().mean(1, keepdim=True)
+        f = F.avg_pool2d(f, 3, 1, 1, count_include_pad=False) * 255
+        maske = maske * F.interpolate((-(f / 10).square()).exp(), scale_factor=3)
     fark = ((simdi - hizala(onceki, b)).square() + 1e-6).sqrt()
     return (fark * maske).mean()
 
