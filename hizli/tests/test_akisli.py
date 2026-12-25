@@ -110,6 +110,9 @@ class EgitimTest(unittest.TestCase):
         self.assertLess(np.mean(k[-6:]), np.mean(k[:6]))
         _, iki = calis("iki.pt", 8, 24)
         self.assertEqual(iki["adim"], 24)
+        with self.assertRaises(ValueError):  # Başka dizi boyuyla sürdürülemez.
+            egit(Diziler(self.kok / "k", 3, kare=4, boy=32), self.kok / "iki.pt", 24,
+                 kanal=8, blok=1, yigin=2, cihaz="cpu")
         self.assertTrue(all(torch.equal(tam["model"][a], iki["model"][a]) for a in tam["model"]))
 
 

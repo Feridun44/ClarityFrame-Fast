@@ -75,22 +75,23 @@ def hazirla(ham, cikti, dogrulama, adet=8, tohum=42):
     isler = {}
     for yol in yollar:
         grup = "dogrulama" if yol.stem in dogrulama else "egitim"
-        for i in range(adet if grup == "egitim" else min(adet, 8)):
+        toplam = adet if grup == "egitim" else min(adet, 8)
+        for i in range(toplam):
             ad = f"{yol.stem}_{i:03}"
             hedef = cikti/grup/ad
             if any(p != hedef for p in cikti.glob(f"*/{ad}")):
                 raise ValueError(f"Ayrım değişti: {ad}")
             if not hedef.exists():
-                isler.setdefault(yol, []).append((i, hedef))
+                isler.setdefault(yol, []).append((i, hedef, toplam))
     mevcut = sum(p.stat().st_size for p in cikti.rglob("*") if p.is_file())
     if mevcut + BOYUT * sum(map(len, isler.values())) > LIMIT:
         raise ValueError("Klipler 12 GB sınırını aşar")
     for yol, liste in isler.items():
         boy, sure, fps = _bilgi(yol)
         son = max(0, sure - (KARE + 1) / fps)
-        for i, hedef in liste:
+        for i, hedef, toplam in liste:
             # Baştaki ve sondaki jeneriklerden uzak dur.
-            zaman = son * (.05 + .9 * i / max(1, adet - 1))
+            zaman = son * (.05 + .9 * i / max(1, toplam - 1))
             hr = _oku(yol, boy, zaman)
             if len(hr) < KARE and zaman:
                 zaman = max(0, zaman - (KARE - len(hr) + 2) / fps)

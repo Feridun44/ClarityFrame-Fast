@@ -23,10 +23,10 @@ def egit(veri, cikti, adim, dur=None, kanal=48, blok=8, yigin=4, cihaz="mps", ka
     net = AkisliAg(kanal, blok).to(cihaz)
     opt = torch.optim.Adam(net.parameters(), lr=hiz)
     ort = {k: v.clone() for k, v in net.state_dict().items()}
-    no = 0
+    no, ayar = 0, [veri.kare, veri.boy, yigin]
     if cikti.exists():
         d = torch.load(cikti, map_location=cihaz, weights_only=True)
-        if d["mimari"] != net.mimari or d["toplam"] != adim:
+        if d["mimari"] != net.mimari or d["toplam"] != adim or d["ayar"] != ayar:
             raise ValueError(f"{cikti} başka ayarlarla eğitilmiş")
         net.load_state_dict(d["ham"])
         opt.load_state_dict(d["opt"])
@@ -51,7 +51,7 @@ def egit(veri, cikti, adim, dur=None, kanal=48, blok=8, yigin=4, cihaz="mps", ka
         kayiplar.append(deger)
         if no % kayit == 0 or no == son:
             kaydet(cikti, model=ort, ham=net.state_dict(), opt=opt.state_dict(), adim=no, toplam=adim,
-                   mimari=net.mimari, rng=json.dumps(veri.rng.bit_generator.state))
+                   ayar=ayar, mimari=net.mimari, rng=json.dumps(veri.rng.bit_generator.state))
         if no % 100 == 0:
             bellek = torch.mps.driver_allocated_memory() / 1e9 if cihaz == "mps" else 0
             k = kayiplar[-100:]
