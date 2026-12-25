@@ -27,7 +27,7 @@ def agirlik_yukle(yol):
 
 
 class VGGKaybi(nn.Module):
-    """VGG16 relu2_2 ve relu3_3 özelliklerinin L1 farkı."""
+    """VGG16 relu1_2, relu2_2 ve relu3_3 özelliklerinin L1 farkı."""
 
     def __init__(self, yol):
         super().__init__()
@@ -42,16 +42,31 @@ class VGGKaybi(nn.Module):
             conv.load_state_dict({k: w[f"features.{no}.{k}"] for k in ("weight", "bias")})
             layers += [conv, nn.ReLU()]
             giris, no = v, no + 2
-        self.ilk, self.iki = nn.Sequential(*layers[:9]), nn.Sequential(*layers[9:])
+        self.bloklar = nn.ModuleList(nn.Sequential(*layers[a:b]) for a, b in ((0, 4), (4, 9), (9, 16)))
         self.register_buffer("ort", torch.tensor([0.485, 0.456, 0.406]).view(1, 3, 1, 1))
         self.register_buffer("std", torch.tensor([0.229, 0.224, 0.225]).view(1, 3, 1, 1))
         self.requires_grad_(False)
 
     def ozellik(self, x):
-        a = self.ilk((x - self.ort) / self.std)
-        return a, self.iki(a)
+        x = (x - self.ort) / self.std
+        return [x := blok(x) for blok in self.bloklar]
 
     def forward(self, a, b):
         with torch.no_grad():
             hedef = self.ozellik(b)
         return sum(F.l1_loss(p, q) for p, q in zip(self.ozellik(a), hedef))
+
+
+class Ayirt(nn.Module):
+    """Yalnızca eğitimde: parçanın gerçek görünüp görünmediğini bölge bölge puanlar."""
+
+    def __init__(self):
+        super().__init__()
+        layers, giris = [], 3
+        for cikis, adim in ((32, 1), (64, 2), (64, 1), (128, 2), (128, 1)):
+            layers += [nn.utils.spectral_norm(nn.Conv2d(giris, cikis, 3, adim, 1)), nn.LeakyReLU(0.2)]
+            giris = cikis
+        self.govde = nn.Sequential(*layers, nn.Conv2d(giris, 1, 3, padding=1))
+
+    def forward(self, x):
+        return self.govde(x * 2 - 1)

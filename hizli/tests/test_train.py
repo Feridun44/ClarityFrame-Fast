@@ -10,6 +10,7 @@ import torch
 
 from hizli.dataset import Parcalar
 from hizli.losses import VGGKaybi, agirlik_yukle
+from hizli.model import HizliAg
 from hizli.train import egit
 
 VGG = Path("veri/agirlik/vgg16-397923af.pth")
@@ -64,6 +65,20 @@ class LossTest(unittest.TestCase):
         loss(a, torch.rand(1, 3, 64, 64)).backward()
         self.assertGreater(a.grad.abs().sum().item(), 0)
         self.assertTrue(all(p.grad is None for p in loss.parameters()))
+        # Tam çözünürlüklü katman, piksel ızgarası kusurunu görebilmek için gerekli.
+        self.assertEqual([f.shape[-1] for f in loss.ozellik(torch.rand(1, 3, 64, 64))], [64, 32, 16])
+
+    def test_gan_stage_runs_and_resumes(self):
+        with tempfile.TemporaryDirectory() as t:
+            a, b = Path(t) / "a.pt", Path(t) / "b.pt"
+            egit(Yapay(), "l1", 2, a, cihaz="cpu")
+            egit(Yapay(), "gan", 2, b, basla=a, vgg=VGG, cihaz="cpu")
+            egit(Yapay(), "gan", 2, b, basla=b, vgg=VGG, cihaz="cpu")
+            d = torch.load(b, weights_only=True)
+            self.assertEqual((d["adim"], d["asama"]), (6, "gan"))
+            HizliAg().load_state_dict(d["model"])
+            # Kaydedilen model, eğitilen ağırlıkların hareketli ortalamasıdır.
+            self.assertTrue(any(not torch.equal(d["model"][k], d["ham"][k]) for k in d["model"]))
 
 
 class Zararli:
@@ -108,6 +123,18 @@ class TrainTest(unittest.TestCase):
         egit(Yapay(), "l1devam", 10, son, basla=self.yol, cihaz="cpu")
         d = torch.load(son, weights_only=True)
         self.assertEqual((d["adim"], d["asama"]), (20, "l1devam"))
+
+    def test_interrupted_run_sees_same_patches(self):
+        def veri():
+            return Parcalar(self.tmp.name + "/k", 5)
+        klip(self.tmp.name + "/k", "v01_000")
+        klip(self.tmp.name + "/k", "v02_000", 90)
+        tam, yari = Path(self.tmp.name) / "tam.pt", Path(self.tmp.name) / "yari.pt"
+        egit(veri(), "l1", 4, tam, cihaz="cpu", yigin=2)
+        egit(veri(), "l1", 2, yari, cihaz="cpu", yigin=2)
+        egit(veri(), "l1", 2, yari, basla=yari, cihaz="cpu", yigin=2)
+        a, b = (torch.load(p, weights_only=True)["model"] for p in (tam, yari))
+        self.assertTrue(all(torch.equal(a[k], b[k]) for k in a))
 
     def test_nan_stops_and_keeps_last_good(self):
         egit(Yapay(), "l1", 3, self.yol, cihaz="cpu")
