@@ -7,6 +7,8 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
+from hizli.model import hizala
+
 IZINLI = {("collections", "OrderedDict"), ("torch._utils", "_rebuild_tensor"),
           ("torch._utils", "_rebuild_tensor_v2"), ("torch._utils", "_rebuild_parameter"),
           ("torch", "FloatStorage")}
@@ -70,3 +72,40 @@ class Ayirt(nn.Module):
 
     def forward(self, x):
         return self.govde(x * 2 - 1)
+
+
+class UAyirt(nn.Module):
+    """Yalnızca eğitimde: her pikselin gerçek görünüp görünmediğini üç ölçekli U-Net ile puanlar."""
+
+    def __init__(self, kanal=48):
+        super().__init__()
+        def c(a, b, adim=1):
+            return nn.Sequential(nn.utils.spectral_norm(nn.Conv2d(a, b, 3, adim, 1, bias=False)),
+                                 nn.LeakyReLU(0.2))
+        k = kanal
+        self.giris = nn.Sequential(nn.Conv2d(3, k, 3, padding=1), nn.LeakyReLU(0.2))
+        self.in1, self.in2, self.in3 = c(k, 2 * k, 2), c(2 * k, 4 * k, 2), c(4 * k, 4 * k, 2)
+        self.cik3, self.cik2, self.cik1 = c(4 * k, 4 * k), c(4 * k, 2 * k), c(2 * k, k)
+        self.son = nn.Sequential(c(k, k), nn.Conv2d(k, 1, 3, padding=1))
+
+    def forward(self, x):
+        def b(v):
+            return F.interpolate(v, scale_factor=2, mode="bilinear", align_corners=False)
+        a = self.giris(x * 2 - 1)
+        b1 = self.in1(a)
+        b2 = self.in2(b1)
+        y = self.cik3(b(self.in3(b2))) + b2
+        y = self.cik2(b(y)) + b1
+        return self.son(self.cik1(b(y)) + a)
+
+
+def titreme_kaybi(hata, akis):
+    """Hata (n, t, 3, 3h, 3w) düşük çözünürlüklü akışla (n, t, 2, h, w) taşınınca değişmemeli."""
+    a = akis[:, 1:].flatten(0, 1)
+    gecerli = (a.abs() < 1000).all(1, keepdim=True).float()
+    b = F.interpolate(a, scale_factor=3, mode="bilinear", align_corners=False) * 3
+    onceki, simdi = hata[:, :-1].flatten(0, 1), hata[:, 1:].flatten(0, 1)
+    # Karenin dışından gelen pikselin önceki değeri yoktur.
+    maske = hizala(torch.ones_like(simdi[:, :1]), b) * F.interpolate(gecerli, scale_factor=3)
+    fark = ((simdi - hizala(onceki, b)).square() + 1e-6).sqrt()
+    return (fark * maske).mean()

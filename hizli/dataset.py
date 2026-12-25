@@ -9,13 +9,19 @@ import torch
 from hizli.akis import KESME, akis_bul
 
 
+def klipler(kok):
+    """Bir klasördeki veya klasör listesindeki klip klasörleri."""
+    return [d for k in (kok if isinstance(kok, (list, tuple)) else [kok]) for d in sorted(Path(k).iterdir())]
+
+
 class Parcalar:
     def __init__(self, kok, tohum: int, boy: int = 64, dosyalar=("lr.npy", "hr.npy")):
         self.boy = boy
         self.rng = np.random.default_rng(tohum)
-        self.videolar = {}
-        for d in sorted(Path(kok).iterdir()):
+        self.videolar, self.yollar = {}, []
+        for d in klipler(kok):
             if all((d / f).exists() for f in dosyalar):
+                self.yollar.append(str(d))
                 self.videolar.setdefault(d.name.rsplit("_", 1)[0], []).append(
                     [np.load(d / f, mmap_mode="r") for f in dosyalar])
         if not self.videolar:
@@ -47,7 +53,7 @@ class Diziler(Parcalar):
     """Ardışık kare dizileri ve akışları. Akışlar klip klasöründe bir kez hesaplanır."""
 
     def __init__(self, kok, tohum: int, kare: int = 10, boy: int = 64):
-        for d in sorted(Path(kok).iterdir()):
+        for d in klipler(kok):
             if (d / "lr.npy").exists() and not (d / "akis.npy").exists():
                 lr = np.load(d / "lr.npy")
                 akis = np.stack([akis_bul(k, o) for k, o in zip(lr, [None, *lr])]).astype("float16")

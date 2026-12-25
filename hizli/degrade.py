@@ -24,17 +24,41 @@ def ffmpeg(args, veri=None):
     return subprocess.run(cmd, input=veri, stdout=subprocess.PIPE, check=True).stdout
 
 
-def _h264(lr, crf):
+def _h264(lr, *kalite):
     _, h, w, _ = lr.shape
     video = ffmpeg([
         "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-i", "-",
         "-vf", "scale=out_color_matrix=bt709:out_range=tv",
         "-pix_fmt", "yuv420p" if not (w%2 or h%2) else "yuv444p",
-        "-colorspace", "bt709", "-c:v", "libx264", "-crf", str(crf),
+        "-colorspace", "bt709", "-c:v", "libx264", *map(str, kalite),
         "-f", "h264"], memoryview(lr).cast("B"))
     raw = ffmpeg(["-f", "h264", "-i", "-", "-vf", "scale=in_color_matrix=bt709",
                   "-pix_fmt", "rgb24", "-f", "rawvideo"], video)
     return np.frombuffer(raw, np.uint8).reshape(lr.shape)
+
+
+def _kucult(kareler, filtre, sigma):
+    t, h, w, _ = kareler.shape
+    lr = np.empty((t, h//3, w//3, 3), np.uint8)
+    # OpenCV'nin bikübik ve Lanczos küçültmesi örtüşmeyi süzmez, önce yumuşat.
+    sigma = sigma if filtre == "area" else max(sigma, 1.0)
+    for i, kare in enumerate(kareler):
+        if sigma:
+            kare = cv2.GaussianBlur(kare, (0, 0), sigma)
+        lr[i] = cv2.resize(kare, (w//3, h//3), interpolation=FILTRE[filtre])
+    return lr
+
+
+def internet(kareler, rng):
+    """Yükleme sıkıştırması, küçültme, sonra sitenin düşük bit hızlı sıkıştırması."""
+    cv2.setNumThreads(1)
+    a = dict(sinif="internet", filtre=str(rng.choice(list(FILTRE))), sigma=rng.uniform(0, .8),
+             crf=int(rng.integers(18, 29)), bpp=float(np.exp(rng.uniform(np.log(.02), np.log(.1)))))
+    lr = _kucult(_h264(kareler, "-preset", "veryfast", "-crf", a["crf"]), a["filtre"], a["sigma"])
+    _, h, w, _ = lr.shape
+    hiz = round(a["bpp"] * w * h * 25)  # Ham girdinin varsayılan hızı 25 kare/sn.
+    return _h264(lr, "-profile:v", "high444" if w%2 or h%2 else "main", "-b:v", hiz,
+                 "-maxrate", 2 * hiz, "-bufsize", 4 * hiz), a
 
 
 def boz(kareler: np.ndarray, rng: np.random.Generator) -> tuple[np.ndarray, dict]:
@@ -43,16 +67,11 @@ def boz(kareler: np.ndarray, rng: np.random.Generator) -> tuple[np.ndarray, dict
     if h % 3 or w % 3 or c != 3 or kareler.dtype != np.uint8:
         raise ValueError("Üçe bölünebilen boyutlarda uint8 RGB gerekli")
     a = ayar_sec(rng)
-    lr = np.empty((t, h//3, w//3, 3), np.uint8)
-    # OpenCV'nin bikübik ve Lanczos küçültmesi örtüşmeyi süzmez, önce yumuşat.
-    sigma = a["sigma"] if a["filtre"] == "area" else max(a["sigma"], 1.0)
-    for i, kare in enumerate(kareler):
-        if sigma:
-            kare = cv2.GaussianBlur(kare, (0, 0), sigma)
-        lr[i] = cv2.resize(kare, (w//3, h//3), interpolation=FILTRE[a["filtre"]])
-        if a["gurultu"]:
-            noise = rng.normal(0, a["gurultu"], lr[i].shape)
-            lr[i] = np.clip(np.rint(lr[i] + noise), 0, 255)
+    lr = _kucult(kareler, a["filtre"], a["sigma"])
+    if a["gurultu"]:
+        for kare in lr:
+            noise = rng.normal(0, a["gurultu"], kare.shape)
+            kare[:] = np.clip(np.rint(kare + noise), 0, 255)
     if a["crf"] is not None:
-        lr = _h264(lr, a["crf"])
+        lr = _h264(lr, "-crf", a["crf"])
     return lr, a
