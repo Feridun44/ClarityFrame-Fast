@@ -23,25 +23,28 @@ ORNEK = 3  # Her diziden ayırt ediciye giren kare sayısı.
 
 def egit(veri, basla, cikti, adim, dur=None, yigin=4, cihaz="mps", kayit=250, ara=2500,
          hiz=1e-4, titreme=1.0, izgara=2.0, isinma=500, ayirt_kanal=48,
-         ince=8):
+         ince=0, ust=3, gan=0.5):
     """`dur`: bu çağrının duracağı adım. Her `ara` adımda modelin ayrı bir kopyası kalır."""
     cikti = Path(cikti)
     torch.manual_seed(25)
     b = torch.load(basla, map_location="cpu", weights_only=True)
-    net = AkisliAg(**b["mimari"] | dict(ince=ince)).to(cihaz)
+    net = AkisliAg(**b["mimari"] | dict(ince=ince, ust=ust)).to(cihaz)
     eksik = net.load_state_dict(b["model"], strict=False)
-    if eksik.unexpected_keys or any(not k.startswith("ince_") for k in eksik.missing_keys):
+    if eksik.unexpected_keys or any(not k.startswith(("ince_", "ust_")) for k in eksik.missing_keys):
         raise ValueError(f"{basla} uyumsuz: {eksik}")
+    if ust:  # Taban sabit kalır, yalnızca doku katmanı öğrenir.
+        net.govde.requires_grad_(False)
+        net.cikis.requires_grad_(False)
     ayirt = UAyirt(ayirt_kanal).to(cihaz)
-    opt = torch.optim.Adam(net.parameters(), lr=hiz, betas=(0.9, 0.99))
+    opt = torch.optim.Adam([p for p in net.parameters() if p.requires_grad], lr=hiz, betas=(0.9, 0.99))
     ayirt_opt = torch.optim.Adam(ayirt.parameters(), lr=hiz, betas=(0.9, 0.99))
     ort = {k: v.clone() for k, v in net.state_dict().items()}
     liste = hashlib.sha256("\n".join(veri.yollar).encode()).hexdigest()
-    no, ayar = 0, [veri.kare, veri.boy, yigin, liste, hiz, titreme, isinma, izgara]
+    no, ayar = 0, dict(kare=veri.kare, boy=veri.boy, yigin=yigin, liste=liste, hiz=hiz, titreme=titreme,
+                       isinma=isinma, gan=gan, izgara=izgara)
     if cikti.exists():
         d = torch.load(cikti, map_location=cihaz, weights_only=True)
-        # Izgara cezasından önceki kayıtlarda son ayar yok. Onlar cezayla sürer.
-        if d["mimari"] != net.mimari or d["toplam"] != adim or d["ayar"] not in (ayar, ayar[:-1]):
+        if d["mimari"] != net.mimari or d["toplam"] != adim or d["ayar"] != ayar:
             raise ValueError(f"{cikti} başka ayarlarla eğitilmiş")
         for hedef, ad in ((net, "ham"), (opt, "opt"), (ayirt, "ayirt"), (ayirt_opt, "ayirt_opt")):
             hedef.load_state_dict(d[ad])
@@ -63,7 +66,7 @@ def egit(veri, basla, cikti, adim, dur=None, yigin=4, cihaz="mps", kayit=250, ar
         if no >= isinma:  # Önce ayırt edici öğrenir.
             ayirt.requires_grad_(False)
             sahte = F.softplus(-ayirt(p)).mean()
-            agirlik = gan_agirligi(kayip, sahte, net.son_katman.weight)
+            agirlik = gan_agirligi(kayip, sahte, net.son_katman.weight) * gan / 0.5
             kayip = kayip + agirlik * sahte
             ayirt.requires_grad_(True)
         iz_kaybi = izgara_kaybi(y - hr)
@@ -107,9 +110,10 @@ if __name__ == "__main__":
     p.add_argument("--dur", type=int)
     p.add_argument("--cikti", required=True)
     p.add_argument("--kare", type=int, default=10)
+    p.add_argument("--gan", type=float, default=0.5)
     p.add_argument("--yigin", type=int, default=4)
     p.add_argument("--veri", nargs="+", default=["veri/klip/egitim", "veri/klip-internet/egitim",
                                                      "veri/klip-youtube/egitim"])
     a = p.parse_args()
     Path(a.cikti).parent.mkdir(parents=True, exist_ok=True)
-    egit(Diziler(a.veri, 1, a.kare), a.basla, a.cikti, a.adim, a.dur, a.yigin)
+    egit(Diziler(a.veri, 1, a.kare), a.basla, a.cikti, a.adim, a.dur, a.yigin, gan=a.gan)
