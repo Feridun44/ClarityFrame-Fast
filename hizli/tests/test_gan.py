@@ -70,6 +70,7 @@ class InceTest(unittest.TestCase):
         izli = k.astype(int)
         izli[:, ::3] += 6
         self.assertLess(izgara(k), 0.06)
+        self.assertEqual(izgara(np.full_like(k, 90)), 0)
         self.assertGreater(izgara(np.clip(izli, 0, 255).astype(np.uint8)), 0.2)
 
 

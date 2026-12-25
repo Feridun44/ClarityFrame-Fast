@@ -42,7 +42,7 @@ def izgara(a) -> float:
     for g in (gri, gri.T):
         fark = np.abs(np.diff(g, axis=1)).mean(0)
         faz = [fark[i::3].mean() for i in range(3)]
-        oran.append(max(faz) / (min(faz) + 1e-6) - 1)
+        oran.append((max(faz) + .05) / (min(faz) + .05) - 1)  # Düz karede 0.
     return float(max(oran))
 
 
