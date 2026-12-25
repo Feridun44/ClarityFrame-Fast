@@ -41,7 +41,7 @@ def egit(veri, basla, cikti, adim, dur=None, yigin=4, cihaz="mps", kayit=250, ar
                        isinma=isinma, gan=gan, izgara=izgara, guven=guven)
     if cikti.exists():
         d = torch.load(cikti, map_location=cihaz, weights_only=True)
-        if d["mimari"] != net.mimari or d["toplam"] != adim or d["ayar"] != ayar:
+        if d["mimari"] != net.mimari or d["toplam"] != adim or dict(guven=False) | d["ayar"] != ayar:
             raise ValueError(f"{cikti} başka ayarlarla eğitilmiş")
         for hedef, ad in ((net, "ham"), (opt, "opt"), (ayirt, "ayirt"), (ayirt_opt, "ayirt_opt")):
             hedef.load_state_dict(d[ad])

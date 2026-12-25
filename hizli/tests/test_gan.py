@@ -140,6 +140,13 @@ class EgitimTest(unittest.TestCase):
         for ek in (dict(gan=1.0), dict(izgara=0.0), dict(titreme=0.5), dict(guven=True)):
             with self.assertRaises(ValueError):
                 calis(4, **ek)
+        d = torch.load(self.kok / "e.pt", weights_only=True)
+        del d["ayar"]["guven"]  # Seçenek eklenmeden önceki kayıt, kapalı sayılır.
+        torch.save(d, self.kok / "e.pt")
+        with self.assertRaises(ValueError):
+            calis(4, guven=True)
+        calis(4)
+        self.assertEqual(torch.load(self.kok / "e.pt", weights_only=True)["adim"], 4)
 
 
 class KlipTest(unittest.TestCase):
