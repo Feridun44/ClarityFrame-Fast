@@ -109,3 +109,13 @@ def titreme_kaybi(hata, akis):
     maske = hizala(torch.ones_like(simdi[:, :1]), b) * F.interpolate(gecerli, scale_factor=3)
     fark = ((simdi - hizala(onceki, b)).square() + 1e-6).sqrt()
     return (fark * maske).mean()
+
+
+def izgara_kaybi(hata):
+    """Hatanın (n, t, 3, 3h, 3w) 3x3 konumlara göre ortalaması eşit olmalı. Sabit ızgarayı cezalandırır.
+
+    Ayırt edici bu zayıf ama her karede aynı kalan deseni yeterince görmüyor.
+    """
+    n, t, k, h, w = hata.shape
+    faz = F.pixel_unshuffle(hata.flatten(0, 1), 3).view(n, t, k, 9, h // 3, w // 3).mean((1, 4, 5))
+    return (faz - faz.mean(-1, keepdim=True)).abs().mean()

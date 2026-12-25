@@ -14,7 +14,7 @@ import torch
 import torch.nn.functional as F
 
 from hizli.dataset import Diziler
-from hizli.losses import UAyirt, titreme_kaybi
+from hizli.losses import UAyirt, izgara_kaybi, titreme_kaybi
 from hizli.model import AkisliAg
 from hizli.train import gan_agirligi, kaydet
 
@@ -22,7 +22,7 @@ ORNEK = 3  # Her diziden ayırt ediciye giren kare sayısı.
 
 
 def egit(veri, basla, cikti, adim, dur=None, yigin=4, cihaz="mps", kayit=250, ara=2500,
-         hiz=1e-4, titreme=1.0, isinma=500, ayirt_kanal=48,
+         hiz=1e-4, titreme=1.0, izgara=2.0, isinma=500, ayirt_kanal=48,
          ince=8):
     """`dur`: bu çağrının duracağı adım. Her `ara` adımda modelin ayrı bir kopyası kalır."""
     cikti = Path(cikti)
@@ -37,10 +37,11 @@ def egit(veri, basla, cikti, adim, dur=None, yigin=4, cihaz="mps", kayit=250, ar
     ayirt_opt = torch.optim.Adam(ayirt.parameters(), lr=hiz, betas=(0.9, 0.99))
     ort = {k: v.clone() for k, v in net.state_dict().items()}
     liste = hashlib.sha256("\n".join(veri.yollar).encode()).hexdigest()
-    no, ayar = 0, [veri.kare, veri.boy, yigin, liste, hiz, titreme, isinma]
+    no, ayar = 0, [veri.kare, veri.boy, yigin, liste, hiz, titreme, isinma, izgara]
     if cikti.exists():
         d = torch.load(cikti, map_location=cihaz, weights_only=True)
-        if d["mimari"] != net.mimari or d["toplam"] != adim or d["ayar"] != ayar:
+        # Izgara cezasından önceki kayıtlarda son ayar yok. Onlar cezayla sürer.
+        if d["mimari"] != net.mimari or d["toplam"] != adim or d["ayar"] not in (ayar, ayar[:-1]):
             raise ValueError(f"{cikti} başka ayarlarla eğitilmiş")
         for hedef, ad in ((net, "ham"), (opt, "opt"), (ayirt, "ayirt"), (ayirt_opt, "ayirt_opt")):
             hedef.load_state_dict(d[ad])
@@ -65,6 +66,8 @@ def egit(veri, basla, cikti, adim, dur=None, yigin=4, cihaz="mps", kayit=250, ar
             agirlik = gan_agirligi(kayip, sahte, net.son_katman.weight)
             kayip = kayip + agirlik * sahte
             ayirt.requires_grad_(True)
+        iz_kaybi = izgara_kaybi(y - hr)
+        kayip = kayip + izgara * iz_kaybi  # GAN ağırlığı hesabına girmez, yoksa GAN da güçlenir.
         opt.zero_grad(set_to_none=True)
         kayip.backward()
         torch.nn.utils.clip_grad_norm_(net.parameters(), 0.5, error_if_nonfinite=True)
@@ -74,7 +77,7 @@ def egit(veri, basla, cikti, adim, dur=None, yigin=4, cihaz="mps", kayit=250, ar
         d_kayip.backward()
         torch.nn.utils.clip_grad_norm_(ayirt.parameters(), 10, error_if_nonfinite=True)
         iz = [float(v) for v in torch.stack([torch.as_tensor(v, device=cihaz, dtype=torch.float32).detach()
-              for v in (kayip, piksel, titrek, agirlik, d_kayip)]).cpu()]
+              for v in (kayip, piksel, titrek, agirlik, d_kayip, iz_kaybi)]).cpu()]
         if not all(map(math.isfinite, iz)):
             raise FloatingPointError(f"{no + 1}. adımda kayıp {iz}")
         opt.step()
@@ -93,7 +96,7 @@ def egit(veri, basla, cikti, adim, dur=None, yigin=4, cihaz="mps", kayit=250, ar
             bellek = torch.mps.driver_allocated_memory() / 1e9 if cihaz == "mps" else 0
             o = [sum(v) / len(v) for v in zip(*izler[-100:])]
             print(f"{no} kayip={o[0]:.4f} piksel={o[1]:.4f} titreme={o[2]:.4f} gan={o[3]:.4f} D={o[4]:.3f} "
-                  f"{(time.time() - t0) / (no - ilk) * 1000:.0f} ms/adim {bellek:.1f} GB", flush=True)
+                  f"izgara={o[5]:.5f} {(time.time() - t0) / (no - ilk) * 1000:.0f} ms/adim {bellek:.1f} GB", flush=True)
     return izler
 
 

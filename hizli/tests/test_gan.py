@@ -13,7 +13,7 @@ from hizli.dataset import Diziler
 from hizli.degrade import internet
 from hizli.infer import yukle
 from hizli.internet_clips import cevir
-from hizli.losses import UAyirt, titreme_kaybi
+from hizli.losses import UAyirt, izgara_kaybi, titreme_kaybi
 from hizli.metrics import izgara
 from hizli.model import AkisliAg
 from hizli.tests.test_akisli import doku, klip
@@ -48,6 +48,13 @@ class KayipTest(unittest.TestCase):
     def test_cut_is_ignored(self):
         akis = torch.full((1, 2, 2, 16, 16), KESME)
         self.assertLess(titreme_kaybi(torch.rand(1, 2, 3, 48, 48), akis).item(), 2e-3)
+
+    def test_fixed_grid_costs_more_than_random_error(self):
+        rasgele = torch.randn(2, 5, 3, 48, 48) * 0.03
+        izli = rasgele.clone()
+        izli[..., ::3] += 0.01
+        self.assertEqual(izgara_kaybi(torch.full((1, 2, 3, 48, 48), 0.2)).item(), 0)
+        self.assertGreater(izgara_kaybi(izli).item(), 5 * izgara_kaybi(rasgele).item())
 
     def test_discriminator_scores_each_pixel(self):
         self.assertEqual(UAyirt(8)(torch.rand(2, 3, 48, 48)).shape, (2, 1, 48, 48))
@@ -105,6 +112,20 @@ class EgitimTest(unittest.TestCase):
                  yigin=2, cihaz="cpu", isinma=2, ayirt_kanal=8, ince=4)
         yukle(self.kok / "tam.pt", "cpu")
         yukle(self.kok / "tam-00004.pt", "cpu")
+
+
+    def test_resumes_a_checkpoint_from_before_the_grid_loss(self):
+        def calis(dur, **ek):
+            egit(Diziler(self.kok / "k", 3, kare=4, boy=32), self.kok / "ilk.pt", self.kok / "e.pt", 4,
+                 dur=dur, yigin=2, cihaz="cpu", isinma=2, ayirt_kanal=8, ince=4, **ek)
+            return torch.load(self.kok / "e.pt", weights_only=True)
+        eski = calis(2)
+        eski["ayar"] = eski["ayar"][:-1]  # Eski kayıtlarda ızgara ayarı yoktu.
+        torch.save(eski, self.kok / "e.pt")
+        with self.assertRaises(ValueError):  # Diğer ayarlar yine aynı olmalı.
+            calis(4, titreme=0.5)
+        yeni = calis(4)
+        self.assertEqual((yeni["adim"], len(yeni["ayar"])), (4, len(eski["ayar"]) + 1))
 
 
 class KlipTest(unittest.TestCase):
