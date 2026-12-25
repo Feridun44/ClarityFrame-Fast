@@ -14,6 +14,7 @@ from hizli.degrade import internet
 from hizli.infer import yukle
 from hizli.internet_clips import cevir
 from hizli.losses import UAyirt, titreme_kaybi
+from hizli.metrics import izgara
 from hizli.model import AkisliAg
 from hizli.tests.test_akisli import doku, klip
 from hizli.train_gan import egit
@@ -52,6 +53,26 @@ class KayipTest(unittest.TestCase):
         self.assertEqual(UAyirt(8)(torch.rand(2, 3, 48, 48)).shape, (2, 1, 48, 48))
 
 
+class InceTest(unittest.TestCase):
+    def test_refiner_starts_as_the_old_model(self):
+        eski = AkisliAg(8, 1)
+        torch.nn.init.normal_(eski.cikis[0].weight, std=0.02)
+        yeni = AkisliAg(8, 1, ince=4)
+        eksik = yeni.load_state_dict(eski.state_dict(), strict=False)
+        self.assertTrue(all(k.startswith("ince_") for k in eksik.missing_keys))
+        self.assertEqual(eksik.unexpected_keys, [])
+        x, a = torch.rand(1, 2, 3, 24, 32), torch.zeros(1, 2, 2, 24, 32)
+        self.assertTrue(torch.equal(eski(x, a), yeni(x, a)))
+        self.assertNotIn("ince", eski.mimari)
+
+    def test_grid_metric(self):
+        k = doku(192)
+        izli = k.astype(int)
+        izli[:, ::3] += 6
+        self.assertLess(izgara(k), 0.06)
+        self.assertGreater(izgara(np.clip(izli, 0, 255).astype(np.uint8)), 0.2)
+
+
 class EgitimTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -71,7 +92,7 @@ class EgitimTest(unittest.TestCase):
         def calis(ad, *duraklar):
             for d in duraklar:
                 egit(Diziler(self.kok / "k", 3, kare=4, boy=32), self.kok / "ilk.pt", self.kok / ad, 8,
-                     dur=d, algi=torch.nn.L1Loss(), yigin=2, cihaz="cpu", kayit=4, ara=4, isinma=2, ayirt_kanal=8)
+                     dur=d, algi=torch.nn.L1Loss(), yigin=2, cihaz="cpu", kayit=4, ara=4, isinma=2, ayirt_kanal=8, ince=4)
             return torch.load(self.kok / ad, weights_only=True)
         tam, iki = calis("tam.pt", 8), calis("iki.pt", 4, 8)
         for grup in ("model", "ham", "ayirt"):
@@ -80,7 +101,7 @@ class EgitimTest(unittest.TestCase):
         self.assertFalse(all(torch.equal(ilk[a], tam["ham"][a]) for a in ilk))
         with self.assertRaises(ValueError):  # Başka kliplerle sürdürülemez.
             egit(Diziler(self.kok / "m", 3, kare=4, boy=32), self.kok / "ilk.pt", self.kok / "iki.pt", 8,
-                 algi=torch.nn.L1Loss(), yigin=2, cihaz="cpu", isinma=2, ayirt_kanal=8)
+                 algi=torch.nn.L1Loss(), yigin=2, cihaz="cpu", isinma=2, ayirt_kanal=8, ince=4)
         yukle(self.kok / "tam.pt", "cpu")
         yukle(self.kok / "tam-00004.pt", "cpu")
 

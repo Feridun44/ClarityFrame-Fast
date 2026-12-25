@@ -45,15 +45,28 @@ class Artik(nn.Module):
 class AkisliAg(nn.Module):
     """Önceki karelerin bilgisini akışla hizalanan bir durumda taşır."""
 
-    def __init__(self, kanal: int = 48, blok: int = 8):
+    def __init__(self, kanal: int = 48, blok: int = 8, ince: int = 0):
+        """`ince`: çıktı boyutunda çalışan düzeltmenin kanal sayısı. Komşu pikselleri birleştirir,
+        PixelShuffle'ın doku eğitiminde bıraktığı 3 piksellik ızgarayı önler."""
         super().__init__()
-        self.mimari = dict(kanal=kanal, blok=blok)
+        self.mimari = dict(kanal=kanal, blok=blok) | (dict(ince=ince) if ince else {})
         self.kanal = kanal
         self.govde = nn.Sequential(nn.Conv2d(3 + kanal, kanal, 3, padding=1), nn.LeakyReLU(0.1),
                                    *(Artik(kanal) for _ in range(blok)))
         self.cikis = nn.Sequential(nn.Conv2d(kanal, 27, 3, padding=1), nn.PixelShuffle(3))
         nn.init.zeros_(self.cikis[0].weight)
         nn.init.zeros_(self.cikis[0].bias)
+        if ince:
+            self.ince_giris = nn.Sequential(nn.Conv2d(kanal, 9 * ince, 3, padding=1), nn.PixelShuffle(3))
+            son = nn.Conv2d(ince, 3, 3, padding=1)
+            nn.init.zeros_(son.weight)
+            nn.init.zeros_(son.bias)
+            self.ince_govde = nn.Sequential(nn.LeakyReLU(0.1), nn.Conv2d(ince + 3, ince, 3, padding=1),
+                                            nn.LeakyReLU(0.1), son)
+
+    @property
+    def son_katman(self):
+        return self.ince_govde[-1] if "ince" in self.mimari else self.cikis[0]
 
     def adim(self, x, akis, durum=None):
         """Tek kare. (çıktı, yeni durum) döndürür."""
@@ -61,7 +74,10 @@ class AkisliAg(nn.Module):
             durum = x.new_zeros(len(x), self.kanal, *x.shape[-2:])
         durum = self.govde(torch.cat((x, hizala(durum, akis)), 1))
         taban = F.interpolate(x, scale_factor=3, mode="bicubic", align_corners=False)
-        return taban + self.cikis(durum), durum
+        y = taban + self.cikis(durum)
+        if "ince" in self.mimari:
+            y = y + self.ince_govde(torch.cat((self.ince_giris(durum), y), 1))
+        return y, durum
 
     def forward(self, lr, akis):
         """(n, t, 3, h, w) ve (n, t, 2, h, w) alır, (n, t, 3, 3h, 3w) döndürür."""

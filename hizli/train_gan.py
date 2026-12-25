@@ -22,13 +22,16 @@ ORNEK = 3  # Her diziden VGG ve GAN'a giren kare sayısı.
 
 
 def egit(veri, basla, cikti, adim, dur=None, algi=None, yigin=4, cihaz="mps", kayit=250, ara=2500,
-         hiz=1e-4, titreme=1.0, isinma=500, ayirt_kanal=48):
+         hiz=1e-4, titreme=1.0, isinma=500, ayirt_kanal=48,
+         ince=8):
     """`dur`: bu çağrının duracağı adım. Her `ara` adımda modelin ayrı bir kopyası kalır."""
     cikti = Path(cikti)
     torch.manual_seed(25)
     b = torch.load(basla, map_location="cpu", weights_only=True)
-    net = AkisliAg(**b["mimari"]).to(cihaz)
-    net.load_state_dict(b["model"])
+    net = AkisliAg(**b["mimari"] | dict(ince=ince)).to(cihaz)
+    eksik = net.load_state_dict(b["model"], strict=False)
+    if eksik.unexpected_keys or any(not k.startswith("ince_") for k in eksik.missing_keys):
+        raise ValueError(f"{basla} uyumsuz: {eksik}")
     ayirt = UAyirt(ayirt_kanal).to(cihaz)
     opt = torch.optim.Adam(net.parameters(), lr=hiz, betas=(0.9, 0.99))
     ayirt_opt = torch.optim.Adam(ayirt.parameters(), lr=hiz, betas=(0.9, 0.99))
@@ -59,7 +62,7 @@ def egit(veri, basla, cikti, adim, dur=None, algi=None, yigin=4, cihaz="mps", ka
         if no >= isinma:  # Önce ayırt edici öğrenir.
             ayirt.requires_grad_(False)
             sahte = F.softplus(-ayirt(p)).mean()
-            agirlik = gan_agirligi(kayip, sahte, net.cikis[0].weight)
+            agirlik = gan_agirligi(kayip, sahte, net.son_katman.weight)
             kayip = kayip + agirlik * sahte
             ayirt.requires_grad_(True)
         opt.zero_grad(set_to_none=True)

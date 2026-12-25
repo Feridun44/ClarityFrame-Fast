@@ -11,11 +11,11 @@ import numpy as np
 import torch
 
 from hizli.infer import buyut, yukle
-from hizli.metrics import algi, doku, ssim_y
+from hizli.metrics import algi, doku, izgara, ssim_y
 from hizli.model import HizliAg
 from hizli.temporal_metrics import gecerli_ciftler, titreme
 
-OLCULER = ("ssim", "algi", "doku", "titreme")
+OLCULER = ("ssim", "algi", "doku", "izgara", "titreme")
 
 
 def klip_olc(is_):
@@ -34,7 +34,8 @@ def klip_olc(is_):
     satirlar = [dict(klip=d.name, yontem=ad,
                      ssim=np.mean([ssim_y(v[i], hr[i]) for i in ornek]),
                      algi=np.mean([algi(v[i], hr[i]) for i in ornek]),
-                     doku=np.mean([doku(v[i]) for i in ornek]), titreme=titreme(v, ciftler))
+                     doku=np.mean([doku(v[i]) for i in ornek]),
+                     izgara=np.mean([izgara(v[i]) for i in ornek]), titreme=titreme(v, ciftler))
                 for ad, v in sonuc.items()]
     return satirlar, np.hstack([v[len(hr) // 2] for v in sonuc.values()])
 

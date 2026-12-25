@@ -35,6 +35,17 @@ def doku(a) -> float:
     return float(_detay(cv2.cvtColor(a, cv2.COLOR_RGB2GRAY)).std())
 
 
+def izgara(a) -> float:
+    """3 piksellik desen: komşu farkının sütun ve satır fazına göre oynaması. Doğal görüntüde 0'a yakın."""
+    gri = cv2.cvtColor(a, cv2.COLOR_RGB2GRAY).astype(np.float32)
+    oran = []
+    for g in (gri, gri.T):
+        fark = np.abs(np.diff(g, axis=1)).mean(0)
+        faz = [fark[i::3].mean() for i in range(3)]
+        oran.append(max(faz) / (min(faz) + 1e-6) - 1)
+    return float(max(oran))
+
+
 @lru_cache(maxsize=1)
 def _vgg():
     import torch

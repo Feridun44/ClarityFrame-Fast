@@ -20,3 +20,7 @@ Charbonnier kaybı belirsiz yerlerde ortalamayı öğretir. Eğitim bozması da 
 **Kabul ölçütü (doğrulama klipleri):** doku orijinale `akisli` modelinden yakın, titreme orijinalin
 en çok 1,5 katı, ızgara veya renk bozulması yok, gözle daha net. SSIM'in biraz düşmesi beklenir.
 Hız değişmez. İsviçre çifti yalnızca son testte kullanılır, ayar seçiminde kullanılmaz.
+
+**Değişiklik (kısa deneme sonrası):** 1.500 adımda 3 piksellik ızgara güçlendi. Ağın çıktısı
+PixelShuffle'dan sonra hiç birleştirilmiyordu. Çıktı boyutunda 8 kanallı bir düzeltme eklendi
+(kare başına yaklaşık 21 ms) ve `izgara` ölçümü karşılaştırmaya girdi.
