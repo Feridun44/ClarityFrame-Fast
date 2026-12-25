@@ -49,12 +49,24 @@ def _kucult(kareler, filtre, sigma):
     return lr
 
 
+def keskinlestir(kareler, guc, yaricap):
+    """Sitelerin küçük sürüme uyguladığı keskinleştirme. Kenarlarda parlak hale bırakır."""
+    x = kareler.astype(np.float32)
+    yumusak = np.stack([cv2.GaussianBlur(k, (0, 0), yaricap) for k in x])
+    return np.clip(np.rint(x + guc * (x - yumusak)), 0, 255).astype(np.uint8)
+
+
 def internet(kareler, rng):
-    """Yükleme sıkıştırması, küçültme, sonra sitenin düşük bit hızlı sıkıştırması."""
+    """Yükleme sıkıştırması, küçültme, yarısında keskinleştirme, sonra sitenin düşük bit hızlı sıkıştırması."""
     cv2.setNumThreads(1)
     a = dict(sinif="internet", filtre=str(rng.choice(list(FILTRE))), sigma=rng.uniform(0, .8),
              crf=int(rng.integers(18, 29)), bpp=float(np.exp(rng.uniform(np.log(.02), np.log(.1)))))
     lr = _kucult(_h264(kareler, "-preset", "veryfast", "-crf", a["crf"]), a["filtre"], a["sigma"])
+    # Ölçülen gerçek bir 360p, orta frekansları 1,4 kat güçlendiriyordu. Bu aralık onu kapsar.
+    a["keskin"] = float(rng.uniform(.3, 1.2)) if rng.random() < .5 else 0.
+    a["yaricap"] = float(rng.uniform(.7, 1.3))
+    if a["keskin"]:
+        lr = keskinlestir(lr, a["keskin"], a["yaricap"])
     _, h, w, _ = lr.shape
     # Ham girdi 25 kare/sn sayılır. Kısa klip pahalı ilk karesini uzun video gibi yayamaz:
     # sekiz videoda aynı PSNR için ortalama 1,6 kat bit gerekti.

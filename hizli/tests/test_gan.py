@@ -10,7 +10,7 @@ import torch
 
 from hizli.akis import KESME
 from hizli.dataset import Diziler
-from hizli.degrade import internet
+from hizli.degrade import internet, keskinlestir
 from hizli.infer import yukle
 from hizli.internet_clips import cevir
 from hizli.losses import UAyirt, izgara_kaybi, titreme_kaybi
@@ -32,6 +32,16 @@ class BozmaTest(unittest.TestCase):
         fark = np.abs(a.astype(int) - temiz).mean()
         self.assertGreater(fark, 0.5)
         self.assertLess(fark, 25)
+
+
+    def test_half_of_the_inputs_are_sharpened(self):
+        k = np.stack([cv2.GaussianBlur(doku(192), (0, 0), 1)] * 2)
+        self.assertGreater(keskinlestir(k, 1, 1).std(), 1.03 * k.std())
+        self.assertEqual(keskinlestir(np.full_like(k, 250), 1, 1).min(), 250)  # Düz alan değişmez.
+        ayarlar = [internet(k, np.random.default_rng(i))[1] for i in range(24)]
+        oran = np.mean([a["keskin"] > 0 for a in ayarlar])
+        self.assertTrue(0.25 < oran < 0.75)
+        self.assertTrue(all(a["keskin"] == 0 or 0.3 <= a["keskin"] <= 1.2 for a in ayarlar))
 
 
 class KayipTest(unittest.TestCase):
