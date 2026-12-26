@@ -13,7 +13,7 @@ from queue import Queue
 import numpy as np
 import torch
 
-from engine import model_input as hedef_boyut, probe
+from engine import model_input, model_output, probe
 from hizli.akis import akis_bul
 from hizli.model import AkisliAg, HizliAg
 
@@ -58,7 +58,9 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16):
     ses = next((x for x in s if x["codec_type"] == "audio"), None)
     hiz = video["avg_frame_rate"]
     renk = "" if video.get("color_space", "unknown") != "unknown" else "in_color_matrix=bt709:"
-    w, h = hedef_boyut(p["width"], p["height"])
+    w, h = model_input(p["width"], p["height"])
+    son = model_output(p["width"], p["height"])
+    kucult = "" if son == (3 * w, 3 * h) else f"{son[0]}:{son[1]}:"  # Model her zaman 3 kat büyütür.
     net, tip = yukle(model, cihaz)
     gecici = cikti.with_name(f".{cikti.stem}.{os.getpid()}.mp4")
     oku = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "error", "-i", str(girdi), "-map", "0:V:0",
@@ -67,7 +69,8 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16):
     kopya = ses and ses["codec_name"] in ("aac", "mp3", "ac3", "opus")
     yaz = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "error", "-n", "-f", "rawvideo", "-pix_fmt", "rgb24",
         "-s", f"{3 * w}x{3 * h}", "-r", hiz, "-i", "-", "-i", str(girdi), "-map", "0:v", "-map", "1:a:0?",
-        "-vf", "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p",
+        "-vf", f"scale={kucult}out_color_matrix=bt709:out_range=tv:flags={'area+' if kucult else ''}accurate_rnd+full_chroma_int,"
+               "format=yuv420p",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf), "-color_primaries", "bt709",
         "-color_trc", "bt709", "-colorspace", "bt709", "-c:a", "copy" if kopya else "aac",
         "-movflags", "+faststart", str(gecici)], stdin=subprocess.PIPE)

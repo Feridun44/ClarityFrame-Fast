@@ -118,9 +118,15 @@ class FastTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, fake_model(folder):
             self.assertEqual(engine.fast_size(dict(width=640, height=360)), (1920, 1080))
             self.assertEqual(engine.fast_size(dict(width=360, height=640)), (1080, 1920))
+            self.assertEqual(engine.fast_size(dict(width=480, height=854)), (1080, 1920))
             self.assertIsNone(engine.fast_size(dict(width=1280, height=720)))
             with mock.patch.object(engine, 'FAST_MODEL', Path(folder) / 'missing.pt'):
                 self.assertIsNone(engine.fast_size(dict(width=640, height=360)))
+
+    def test_model_reads_480p_without_shrinking_it(self):
+        for size, read in {(480, 854): (480, 854), (854, 480): (854, 480), (853, 479): (854, 480),
+                           (640, 360): (640, 360), (256, 144): (640, 360), (1280, 720): (854, 480)}.items():
+            self.assertEqual(engine.model_input(*size), read, size)
 
     def test_export_reports_progress(self):
         with tempfile.TemporaryDirectory() as folder, fake_model(folder):
