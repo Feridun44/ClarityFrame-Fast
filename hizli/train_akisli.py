@@ -1,6 +1,6 @@
 """python -m hizli.train_akisli --adim TOPLAM --cikti YOL
 
-Çıktı varsa kaldığı yerden sürer.
+Çıktı varsa kaldığı yerden sürer. `--basla` verilen modelden başlar, istenen blok sayısına derinleştirir.
 """
 
 import argparse
@@ -16,11 +16,27 @@ from hizli.model import AkisliAg
 from hizli.train import kaydet
 
 
-def egit(veri, cikti, adim, dur=None, kanal=48, blok=8, yigin=4, cihaz="mps", kayit=250, hiz=4e-4):
-    """Öğrenme hızı `adim` boyunca kosinüsle düşer. `dur`: bu çağrının duracağı adım."""
+def genislet(yol, kanal, blok):
+    """`yol`daki modeli yükler. Eklenen bloklar etkisiz başlar: ilk çıktı eski modelinkidir."""
+    d = torch.load(yol, map_location="cpu", weights_only=True)
+    m = d["mimari"]
+    if m["kanal"] != kanal or m["blok"] > blok or "ince" in m:
+        raise ValueError(f"{yol} {kanal} kanal, {blok} bloğa genişletilemez: {m}")
+    net = AkisliAg(kanal, blok)
+    net.load_state_dict(net.state_dict() | d["model"])
+    for b in net.govde[2 + m["blok"]:]:
+        torch.nn.init.zeros_(b.govde[-1].weight)
+        torch.nn.init.zeros_(b.govde[-1].bias)
+    return net
+
+
+def egit(veri, cikti, adim, dur=None, kanal=48, blok=8, yigin=4, cihaz="mps", kayit=250, hiz=4e-4,
+         basla=None, ara=2500):
+    """Öğrenme hızı `adim` boyunca kosinüsle düşer. `dur`: bu çağrının duracağı adım.
+    Her `ara` adımda modelin ayrı bir kopyası kalır."""
     cikti = Path(cikti)
     torch.manual_seed(25)
-    net = AkisliAg(kanal, blok).to(cihaz)
+    net = (genislet(basla, kanal, blok) if basla else AkisliAg(kanal, blok)).to(cihaz)
     opt = torch.optim.Adam(net.parameters(), lr=hiz)
     ort = {k: v.clone() for k, v in net.state_dict().items()}
     no, ayar = 0, [veri.kare, veri.boy, yigin]
@@ -52,6 +68,8 @@ def egit(veri, cikti, adim, dur=None, kanal=48, blok=8, yigin=4, cihaz="mps", ka
         if no % kayit == 0 or no == son:
             kaydet(cikti, model=ort, ham=net.state_dict(), opt=opt.state_dict(), adim=no, toplam=adim,
                    ayar=ayar, mimari=net.mimari, rng=json.dumps(veri.rng.bit_generator.state))
+        if no % ara == 0:
+            kaydet(cikti.with_name(f"{cikti.stem}-{no:05}.pt"), model=ort, mimari=net.mimari)
         if no % 100 == 0:
             bellek = torch.mps.driver_allocated_memory() / 1e9 if cihaz == "mps" else 0
             k = kayiplar[-100:]
@@ -69,7 +87,9 @@ if __name__ == "__main__":
     p.add_argument("--blok", type=int, default=8)
     p.add_argument("--kare", type=int, default=10)
     p.add_argument("--yigin", type=int, default=4)
-    p.add_argument("--veri", default="veri/klip/egitim")
+    p.add_argument("--hiz", type=float, default=4e-4)
+    p.add_argument("--basla")
+    p.add_argument("--veri", nargs="+", default=["veri/klip/egitim"])
     a = p.parse_args()
     Path(a.cikti).parent.mkdir(parents=True, exist_ok=True)
-    egit(Diziler(a.veri, 0, a.kare), a.cikti, a.adim, a.dur, a.kanal, a.blok, a.yigin)
+    egit(Diziler(a.veri, 0, a.kare), a.cikti, a.adim, a.dur, a.kanal, a.blok, a.yigin, hiz=a.hiz, basla=a.basla)

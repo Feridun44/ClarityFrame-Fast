@@ -11,7 +11,7 @@ from hizli.akis import KESME, akis_bul
 from hizli.dataset import Diziler
 from hizli.infer import buyut, yukle
 from hizli.model import AkisliAg, hizala
-from hizli.train_akisli import egit
+from hizli.train_akisli import egit, genislet
 
 
 def doku(boy=200, tohum=0):
@@ -107,6 +107,22 @@ class EgitimTest(unittest.TestCase):
         for i in range(16):  # Çevrilen ve çevrilmeyen her örnek hizalanmalı.
             ic = (i, slice(None), slice(8, -8), slice(8, -8))
             self.assertLess((h[ic] - lr[:, 2][ic]).abs().mean(), 0.4 * (lr[:, 1][ic] - lr[:, 2][ic]).abs().mean())
+
+    def test_deeper_model_starts_as_the_old_one(self):
+        eski = AkisliAg(8, 1)
+        torch.nn.init.normal_(eski.cikis[0].weight, std=0.01)
+        torch.save(dict(model=eski.state_dict(), mimari=eski.mimari), self.kok / "eski.pt")
+        ag = genislet(self.kok / "eski.pt", 8, 3)
+        lr, akis = torch.rand(1, 3, 3, 32, 32), torch.zeros(1, 3, 2, 32, 32)
+        self.assertEqual(ag.mimari, dict(kanal=8, blok=3))
+        self.assertTrue(torch.allclose(ag(lr, akis), eski(lr, akis), atol=1e-6))
+        with self.assertRaises(ValueError):
+            genislet(self.kok / "eski.pt", 16, 3)
+        # Kısa eğitim eski modelin yakınında başlar, sıfırdan değil.
+        egit(Diziler(self.kok / "k", 3, kare=3, boy=32), self.kok / "derin.pt", 1, kanal=8, blok=3, yigin=2,
+             cihaz="cpu", hiz=1e-6, basla=self.kok / "eski.pt")
+        son = torch.load(self.kok / "derin.pt", weights_only=True)["model"]
+        self.assertTrue(torch.allclose(son["cikis.0.weight"], eski.cikis[0].weight, atol=1e-4))
 
     def test_loss_falls_and_resume_is_identical(self):
         def calis(ad, *duraklar):
