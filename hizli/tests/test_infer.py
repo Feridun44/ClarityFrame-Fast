@@ -3,9 +3,11 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import torch
 
+from hizli import infer
 from hizli.infer import calistir
 from hizli.model import HizliAg
 
@@ -48,6 +50,15 @@ class InferTest(unittest.TestCase):
     def test_silent_landscape(self):
         s = self.cevir("640x360", False)
         self.assertEqual([(x["width"], x["height"]) for x in s], [(1920, 1080)])
+
+    def test_cover_art_before_the_video(self):
+        a, b = self.kok / "kapak.mp4", self.kok / "kapak-o.mp4"
+        uret(a, "640x360", False)
+        kapak = dict(codec_type="video", codec_name="mjpeg", avg_frame_rate="0/0", disposition=dict(attached_pic=1))
+        gercek = infer.akislar
+        with mock.patch.object(infer, "akislar", lambda yol: [kapak, *gercek(yol)]):
+            calistir(a, b, self.model, cihaz="cpu")
+        self.assertEqual(bilgi(b)[0]["avg_frame_rate"], "30000/1001")
 
     def test_480p_input(self):
         v = self.cevir("480x854", False)[0]

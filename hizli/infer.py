@@ -20,7 +20,7 @@ from hizli.model import AkisliAg, HizliAg
 
 def akislar(yol):
     return json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries",
-        "stream=codec_type,codec_name,avg_frame_rate,color_space", "-of", "json", str(yol)]))["streams"]
+        "stream=codec_type,codec_name,avg_frame_rate,color_space:stream_disposition=attached_pic", "-of", "json", str(yol)]))["streams"]
 
 
 def yukle(yol, cihaz):
@@ -54,7 +54,7 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16):
         raise FileExistsError(cikti)
     p = probe(girdi)
     s = akislar(girdi)
-    video = next(x for x in s if x["codec_type"] == "video")
+    video = next(x for x in s if x["codec_type"] == "video" and not x["disposition"]["attached_pic"])
     ses = next((x for x in s if x["codec_type"] == "audio"), None)
     hiz = video["avg_frame_rate"]
     renk = "" if video.get("color_space", "unknown") != "unknown" else "in_color_matrix=bt709:"

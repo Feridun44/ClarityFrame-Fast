@@ -5,6 +5,7 @@ import socket
 import subprocess
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -75,3 +76,15 @@ class ApiTest(unittest.TestCase):
             with mock.patch.object(server.engine, 'FAST_MODEL', Path(folder) / 'missing.pt'):
                 self.assertIsNone(json.loads(self.request('upload', clip.read_bytes()))['fast'])
                 self.request('export?m=fast', b'', 400)
+
+    def test_progress_restarts_while_waiting(self):
+        server.host = '127.0.0.1:3333'
+        server.progress = 100
+        with tempfile.TemporaryDirectory() as folder:
+            server.source, server.target = Path(folder) / 'none', Path(folder) / 'output.mp4'
+            with server.LOCK:  # A preview is still running.
+                waiting = threading.Thread(target=self.request, args=('export?s=0&x=1', b'', 400))
+                waiting.start()
+                time.sleep(0.3)
+                self.assertEqual(self.request('progress'), b'0')
+            waiting.join()

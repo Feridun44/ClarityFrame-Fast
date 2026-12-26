@@ -46,6 +46,7 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(data)
 
     def do_GET(self):
+        global progress
         url = urlsplit(self.path)
         if self.headers.get('Host') != host or not url.path.startswith('/' + TOKEN + '/'):
             return self.send_error(404)
@@ -69,6 +70,8 @@ class Handler(BaseHTTPRequestHandler):
                                             int(params['s'][0]), int(params['x'][0]))
                     return self.reply(data, 'image/jpeg')
             elif self.headers.get('Origin') == 'http://' + host:
+                if route == 'export':
+                    progress = 0  # The old 100% must not show while this waits for a preview.
                 with LOCK:
                     if route == 'upload':
                         return self.upload()

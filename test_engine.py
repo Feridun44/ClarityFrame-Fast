@@ -102,6 +102,11 @@ def fake_model(folder):
         yield
 
 
+def pixels(jpeg):
+    return subprocess.run(['ffmpeg', '-v', 'error', '-f', 'mjpeg', '-i', '-', '-vf', 'scale=64:36',
+        '-pix_fmt', 'gray', '-f', 'rawvideo', '-'], input=jpeg, capture_output=True).stdout
+
+
 class FastTests(unittest.TestCase):
     def clip(self, folder, size='640x360', seconds='1'):
         clip = Path(folder) / 'clip.mp4'
@@ -141,13 +146,22 @@ class FastTests(unittest.TestCase):
     def test_preview_shows_the_same_frame(self):
         with tempfile.TemporaryDirectory() as folder, fake_model(folder):
             clip = self.clip(folder, seconds='2')
-
-            def pixels(jpeg):
-                return subprocess.run(['ffmpeg', '-v', 'error', '-f', 'mjpeg', '-i', '-', '-vf', 'scale=64:36',
-                    '-pix_fmt', 'gray', '-f', 'rawvideo', '-'], input=jpeg, capture_output=True).stdout
-            for second in (0, 0.25, 1.3, 1.9):
+            for second in (0, 0.24, 0.25, 1.3, 1.9):
                 shown = pixels(engine.fast_frame(clip, second))
                 gap = {t: sum(abs(a - b) for a, b in zip(shown, pixels(engine.frame(clip, t, 0))))
                        for t in (0, 0.2, 0.3, 0.4, 1.2, 1.3, 1.4, 1.8, 1.9)}
-                self.assertEqual(min(gap, key=gap.get), {0.25: 0.3}.get(second, second))
+                self.assertEqual(min(gap, key=gap.get), {0.24: 0.3, 0.25: 0.3}.get(second, second))
+
+    def test_preview_of_uneven_and_late_video(self):
+        with tempfile.TemporaryDirectory() as folder, fake_model(folder):
+            late, uneven = Path(folder) / 'late.mp4', Path(folder) / 'uneven.mp4'
+            clip = self.clip(folder)
+            subprocess.run(['ffmpeg', '-v', 'error', '-itsoffset', '2', '-i', str(clip), '-f', 'lavfi', '-i',
+                            'sine', '-t', '3', '-c:v', 'copy', str(late)], check=True)
+            # Frames 0-4 stay 0.1 s apart, later ones are 0.5 s apart.
+            subprocess.run(['ffmpeg', '-v', 'error', '-i', str(clip), '-vf',
+                            "setpts='if(lt(N,5),N*0.1,0.5+(N-5)*0.5)/TB'", '-fps_mode', 'vfr', str(uneven)], check=True)
+            for path, second in ((late, 0), (late, 2.45), (uneven, 0.3), (uneven, 1.2), (uneven, 9)):
+                shown, plain = (pixels(f) for f in (engine.fast_frame(path, second), engine.frame(path, second, 0)))
+                self.assertLess(sum(abs(a - b) for a, b in zip(shown, plain)) / len(plain), 1.5, (path.name, second))
 

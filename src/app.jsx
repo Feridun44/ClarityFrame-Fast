@@ -57,7 +57,10 @@ function App() {
         });
         try {
           await Promise.all(pair.map((i) => i.decode()));
-          if (active) show(pair.map((i) => i.src));
+          if (active) {
+            show(pair.map((i) => i.src));
+            fail(false);
+          }
         } catch {
           if (active) fail(true);
         }

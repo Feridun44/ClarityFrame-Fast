@@ -4,7 +4,6 @@ import os
 import subprocess
 import sys
 import tempfile
-from fractions import Fraction
 from pathlib import Path
 
 FF = ['ffmpeg', '-nostdin', '-v', 'error', '-protocol_whitelist', 'file',
@@ -113,6 +112,20 @@ def last_frame_time(path):
     return max(0, max(times) - start - 0.05)
 
 
+def frame_times(path):
+    """Seek position of every shown video frame, read without decoding."""
+    info = json.loads(subprocess.check_output(['ffprobe', '-v', 'error',
+        '-protocol_whitelist', 'file', '-format_whitelist', FF[-1], '-select_streams', 'V:0',
+        '-show_entries', 'packet=pts_time,flags:format=start_time', '-of', 'json', str(path)], timeout=60))
+    start = float(info['format'].get('start_time', 0))
+    # Edit lists mark hidden frames with D.
+    times = sorted(float(p['pts_time']) - start for p in info.get('packets', [])
+                   if p.get('pts_time') not in (None, 'N/A') and 'D' not in p.get('flags', ''))
+    if not times:
+        raise ValueError('No video frame')
+    return times
+
+
 def model_input(width, height):
     """Even size with a short side of 360, which is what the model was trained on."""
     short = min(width, height)
@@ -161,18 +174,17 @@ def fast_frame(path, second):
         raise ValueError()
     if not fast_size(probe(path)):
         raise ValueError('AI mode unavailable')
-    rate = float(Fraction(json.loads(subprocess.check_output(['ffprobe', '-v', 'error',
-        '-protocol_whitelist', 'file', '-format_whitelist', FF[-1], '-select_streams', 'V:0',
-        '-show_entries', 'stream=avg_frame_rate', '-of', 'json', str(path)],
-        timeout=30))['streams'][0]['avg_frame_rate']))
-    second = min(second, last_frame_time(path) + 0.05)
-    start = max(0, second - FAST_CONTEXT / rate)
+    times = frame_times(path)
+    if second > times[-1]:
+        second = last_frame_time(path)
+    shown_index = next((i for i, time in enumerate(times) if time >= second - 1e-6), len(times) - 1)
+    first = max(0, shown_index - FAST_CONTEXT)
     with tempfile.TemporaryDirectory() as folder:
         part, big = Path(folder) / 'part.mkv', Path(folder) / 'big.mp4'
-        # Ends with the first frame at or after `second`. The margin absorbs rounded timestamps.
-        subprocess.run(FF + ['-ss', f'{start:.6f}', '-i', str(path), '-map', '0:V:0',
-            '-t', f'{second - start + 0.98 / rate:.6f}', '-c:v', 'libx264', '-qp', '0', '-preset', 'ultrafast',
-            str(part)], check=True, timeout=60)
+        # The model sees the frames one after another, so their real spacing does not matter here.
+        subprocess.run(FF + ['-ss', f'{max(0, times[first] - 0.001):.6f}', '-i', str(path), '-map', '0:V:0',
+            '-vf', 'settb=1/30,setpts=N,fps=30', '-frames:v', str(shown_index - first + 1),
+            '-c:v', 'libx264', '-qp', '0', '-preset', 'ultrafast', str(part)], check=True, timeout=60)
         fast_export(part, big, lambda seconds: None)
         shown = subprocess.run(FF + ['-i', str(big), '-vf', "reverse,scale='min(iw,1600)':-2",
             '-frames:v', '1', '-q:v', '2', '-c:v', 'mjpeg', '-f', 'image2pipe', '-'],
