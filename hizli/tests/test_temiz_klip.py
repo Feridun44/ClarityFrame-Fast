@@ -42,7 +42,7 @@ class TemizKlip(unittest.TestCase):
                     ref = cv2.resize(hr[t], (128, 128), interpolation=cv2.INTER_AREA)
                     self.assertLess(cv2.absdiff(lr[t], ref).mean(), 3)
                     if i:
-                        bulan = cv2.GaussianBlur(hr[t], (0, 0), a["sigma"])
+                        bulan = cv2.GaussianBlur(hr[t], (0, 0), max(a["sigma"], 1.0))
                         np.testing.assert_array_equal(lr[t], bulan[1::3, 1::3])
                 with patch("hizli.temiz_klip._kucult", side_effect=AssertionError):
                     cevir(klip, hedef)
