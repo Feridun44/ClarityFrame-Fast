@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from fractions import Fraction
 from pathlib import Path
 
 FF = ['ffmpeg', '-nostdin', '-v', 'error', '-protocol_whitelist', 'file',
@@ -77,6 +78,9 @@ def frame(path, second, strength, scale=1):
         yield max(0, target - 10), min(10, target)
         yield 0, target
 
+    if not has_times(path):
+        times = frame_times(path)
+        return still(['-i', str(path), '-map', '0:V:0'], f'select=eq(n\\,{frame_at(times, second)}),' + chain)
     for before, after in plans():
         result = grab(before, after)
         if not result.returncode and result.stdout:
@@ -86,6 +90,28 @@ def frame(path, second, strength, scale=1):
         if result.returncode and b'received no packets' not in result.stderr:
             raise subprocess.CalledProcessError(result.returncode, 'ffmpeg', stderr=result.stderr)
     raise ValueError('No video frame')
+
+
+def still(source, chain):
+    data = subprocess.run(FF + source + ['-vf', chain, '-fps_mode', 'passthrough', '-frames:v', '1',
+        '-q:v', '2', '-c:v', 'mjpeg', '-f', 'image2pipe', '-'], capture_output=True, timeout=60, check=True).stdout
+    if not data:
+        raise ValueError('No video frame')
+    return data
+
+
+def has_times(path):
+    """AVI files with B-frames store no display times, and seeking in them picks wrong frames."""
+    packets = json.loads(subprocess.check_output(['ffprobe', '-v', 'error',
+        '-protocol_whitelist', 'file', '-format_whitelist', FF[-1], '-select_streams', 'V:0',
+        '-read_intervals', '%+#32', '-show_entries', 'packet=pts_time', '-of', 'json', str(path)],
+        timeout=30)).get('packets', [])
+    return all(p.get('pts_time') not in (None, 'N/A') for p in packets)
+
+
+def frame_at(times, second):
+    """Index of the first frame at or after `second`, or of the last one."""
+    return next((i for i, time in enumerate(times) if time >= second - 1e-6), len(times) - 1)
 
 
 def last_frame_time(path):
@@ -116,8 +142,12 @@ def frame_times(path):
     """Seek position of every shown video frame, read without decoding."""
     info = json.loads(subprocess.check_output(['ffprobe', '-v', 'error',
         '-protocol_whitelist', 'file', '-format_whitelist', FF[-1], '-select_streams', 'V:0',
-        '-show_entries', 'packet=pts_time,flags:format=start_time', '-of', 'json', str(path)], timeout=60))
+        '-show_entries', 'packet=pts_time,flags:format=start_time:stream=avg_frame_rate', '-of', 'json', str(path)], timeout=60))
     start = float(info['format'].get('start_time', 0))
+    if not has_times(path):
+        # Such files have a constant frame rate, so the position in the file gives the time.
+        rate = float(Fraction(info['streams'][0]['avg_frame_rate']))
+        return [i / rate for i in range(len(info['packets']))]
     # Edit lists mark hidden frames with D.
     times = sorted(float(p['pts_time']) - start for p in info.get('packets', [])
                    if p.get('pts_time') not in (None, 'N/A') and 'D' not in p.get('flags', ''))
@@ -174,24 +204,21 @@ def fast_frame(path, second):
         raise ValueError()
     if not fast_size(probe(path)):
         raise ValueError('AI mode unavailable')
-    times = frame_times(path)
-    if second > times[-1]:
+    times, timed = frame_times(path), has_times(path)
+    if timed and second > times[-1]:
         second = last_frame_time(path)
-    shown_index = next((i for i, time in enumerate(times) if time >= second - 1e-6), len(times) - 1)
-    first = max(0, shown_index - FAST_CONTEXT)
+    last = frame_at(times, second)
+    first = max(0, last - FAST_CONTEXT)
+    seek = ['-ss', f'{max(0, times[first] - 0.001):.6f}'] if timed else []
+    pick = '' if timed else f'select=gte(n\\,{first}),'
     with tempfile.TemporaryDirectory() as folder:
         part, big = Path(folder) / 'part.mkv', Path(folder) / 'big.mp4'
         # The model sees the frames one after another, so their real spacing does not matter here.
-        subprocess.run(FF + ['-ss', f'{max(0, times[first] - 0.001):.6f}', '-i', str(path), '-map', '0:V:0',
-            '-vf', 'settb=1/30,setpts=N,fps=30', '-frames:v', str(shown_index - first + 1),
+        subprocess.run(FF + seek + ['-i', str(path), '-map', '0:V:0',
+            '-vf', pick + 'settb=1/30,setpts=N,fps=30', '-frames:v', str(last - first + 1),
             '-c:v', 'libx264', '-qp', '0', '-preset', 'ultrafast', str(part)], check=True, timeout=60)
         fast_export(part, big, lambda seconds: None)
-        shown = subprocess.run(FF + ['-i', str(big), '-vf', "reverse,scale='min(iw,1600)':-2",
-            '-frames:v', '1', '-q:v', '2', '-c:v', 'mjpeg', '-f', 'image2pipe', '-'],
-            capture_output=True, timeout=60, check=True).stdout
-    if not shown:
-        raise ValueError('No video frame')
-    return shown
+        return still(['-i', str(big)], "reverse,scale='min(iw,1600)':-2")
 
 
 def export(path: Path, target: Path, strength, scale, update):

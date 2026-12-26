@@ -152,6 +152,20 @@ class FastTests(unittest.TestCase):
                        for t in (0, 0.2, 0.3, 0.4, 1.2, 1.3, 1.4, 1.8, 1.9)}
                 self.assertEqual(min(gap, key=gap.get), {0.24: 0.3, 0.25: 0.3}.get(second, second))
 
+    def test_preview_of_avi_without_frame_times(self):
+        with tempfile.TemporaryDirectory() as folder, fake_model(folder):
+            clip = self.clip(folder, seconds='2')
+            frames = {i: pixels(engine.frame(clip, i / 10, 0)) for i in range(20)}
+            for codec in ('libx264', 'mpeg4'):
+                avi = Path(folder) / f'{codec}.avi'
+                subprocess.run(['ffmpeg', '-v', 'error', '-i', str(clip), '-c:v', codec, '-bf', '2',
+                                '-b:v', '20M', str(avi)], check=True)
+                for second, index in ((0, 0), (0.24, 3), (1.2, 12), (1.9, 19), (5, 19)):
+                    for show in (lambda: engine.frame(avi, second, 0), lambda: engine.fast_frame(avi, second)):
+                        shown = pixels(show())
+                        nearest = min(frames, key=lambda i: sum(abs(a - b) for a, b in zip(shown, frames[i])))
+                        self.assertEqual(nearest, index, (codec, second))
+
     def test_preview_of_uneven_and_late_video(self):
         with tempfile.TemporaryDirectory() as folder, fake_model(folder):
             late, uneven = Path(folder) / 'late.mp4', Path(folder) / 'uneven.mp4'
