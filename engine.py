@@ -1,10 +1,21 @@
 import json
 import math
+import os
 import subprocess
+import sys
+import tempfile
+from fractions import Fraction
 from pathlib import Path
 
 FF = ['ffmpeg', '-nostdin', '-v', 'error', '-protocol_whitelist', 'file',
       '-format_whitelist', 'mov,matroska,webm,avi,mpegts,mpeg']
+
+# The AI mode runs in its own Python because it needs PyTorch.
+HERE = Path(__file__).resolve().parent
+FAST_PYTHON = Path(os.environ.get('CF_FAST_PYTHON') or Path.home() / 'tools/clarity-env/bin/python')
+FAST_MODEL = Path(os.environ.get('CF_FAST_MODEL') or HERE / 'veri/model/derin-15000.pt').absolute()
+FAST_PLATFORM = sys.platform == 'darwin'  # Runs on the Apple GPU.
+FAST_CONTEXT = 9  # Earlier frames the preview feeds the model, which carries detail over time.
 
 
 def probe(path):
@@ -102,14 +113,78 @@ def last_frame_time(path):
     return max(0, max(times) - start - 0.05)
 
 
+def model_input(width, height):
+    """Even size with a short side of 360, which is what the model was trained on."""
+    short = min(width, height)
+    return tuple(360 if side == short else round(side * 360 / short / 2) * 2 for side in (width, height))
+
+
+def fast_size(info):
+    """Output size of the AI mode, or None when it cannot run or would lose detail."""
+    if not (FAST_PLATFORM and FAST_PYTHON.is_file() and FAST_MODEL.is_file()):
+        return None
+    if min(info['width'], info['height']) > 480:
+        return None
+    width, height = model_input(info['width'], info['height'])
+    return width * 3, height * 3
+
+
+def run(command, update, **options):
+    with subprocess.Popen(command, stdout=subprocess.PIPE, text=True, **options) as process:
+        for line in process.stdout:
+            seconds = update_time(line)
+            if seconds is not None:
+                update(seconds)
+        if process.wait():
+            raise ValueError('Encoding failed')
+
+
+def update_time(line):
+    key, _, value = line.strip().partition('=')
+    if key == 'out_time_us' and value.isdigit():
+        return int(value) / 1e6
+    if key == 'sure':
+        return float(value)
+    return None
+
+
+def fast_export(path: Path, target: Path, update):
+    if not fast_size(probe(path)):
+        raise ValueError('AI mode unavailable')
+    run([str(FAST_PYTHON), '-m', 'hizli.infer', str(Path(path).absolute()), str(Path(target).absolute()),
+         '--model', str(FAST_MODEL)], update, cwd=HERE)
+
+
+def fast_frame(path, second):
+    """The AI version of the frame that `frame` shows at the same time."""
+    if not math.isfinite(second) or second < 0:
+        raise ValueError()
+    if not fast_size(probe(path)):
+        raise ValueError('AI mode unavailable')
+    rate = float(Fraction(json.loads(subprocess.check_output(['ffprobe', '-v', 'error',
+        '-protocol_whitelist', 'file', '-format_whitelist', FF[-1], '-select_streams', 'V:0',
+        '-show_entries', 'stream=avg_frame_rate', '-of', 'json', str(path)],
+        timeout=30))['streams'][0]['avg_frame_rate']))
+    second = min(second, last_frame_time(path) + 0.05)
+    start = max(0, second - FAST_CONTEXT / rate)
+    with tempfile.TemporaryDirectory() as folder:
+        part, big = Path(folder) / 'part.mkv', Path(folder) / 'big.mp4'
+        # Ends with the first frame at or after `second`. The margin absorbs rounded timestamps.
+        subprocess.run(FF + ['-ss', f'{start:.6f}', '-i', str(path), '-map', '0:V:0',
+            '-t', f'{second - start + 0.98 / rate:.6f}', '-c:v', 'libx264', '-qp', '0', '-preset', 'ultrafast',
+            str(part)], check=True, timeout=60)
+        fast_export(part, big, lambda seconds: None)
+        shown = subprocess.run(FF + ['-i', str(big), '-vf', "reverse,scale='min(iw,1600)':-2",
+            '-frames:v', '1', '-q:v', '2', '-c:v', 'mjpeg', '-f', 'image2pipe', '-'],
+            capture_output=True, timeout=60, check=True).stdout
+    if not shown:
+        raise ValueError('No video frame')
+    return shown
+
+
 def export(path: Path, target: Path, strength, scale, update):
     command = FF + ['-i', str(path), '-map', '0:V:0', '-map', '0:a:0?',
         '-vf', filters(strength, scale), '-c:v', 'libx264', '-preset', 'fast',
         '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k',
         '-movflags', '+faststart', '-progress', 'pipe:1', '-n', str(target)]
-    with subprocess.Popen(command, stdout=subprocess.PIPE, text=True) as process:
-        for line in process.stdout:
-            if line.startswith('out_time_us=') and line[12:].strip().isdigit():
-                update(int(line[12:]) / 1e6)
-        if process.wait():
-            raise ValueError('Encoding failed')
+    run(command, update)

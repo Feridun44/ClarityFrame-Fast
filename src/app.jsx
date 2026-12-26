@@ -9,7 +9,8 @@ function App() {
     t = (tr, english) => (en ? english : tr);
   const [clip, setClip] = useState(null),
     [strength, level] = useState(60),
-    [scale, resize] = useState(1);
+    [scale, resize] = useState(1),
+    [mode, pick] = useState("basic");
   const [time, seek] = useState(0),
     [split, divide] = useState(50),
     [frames, show] = useState([]);
@@ -19,7 +20,8 @@ function App() {
   const [progress, report] = useState(0),
     [drag, highlight] = useState(false);
   const input = useRef(null);
-  const options = "s=" + strength + "&x=" + scale;
+  const ai = mode === "fast";
+  const options = ai ? "m=fast" : "s=" + strength + "&x=" + scale;
   async function post(route, body) {
     const response = await fetch(route, { method: "POST", body });
     if (!response.ok) throw Error();
@@ -34,6 +36,7 @@ function App() {
       const info = await post("upload", file);
       show([]);
       seek(0);
+      if (!info.fast) pick("basic");
       setClip({ ...info, id: Date.now(), name: file.name });
     } catch {
       fail(true);
@@ -44,20 +47,23 @@ function App() {
   useEffect(() => {
     if (!clip) return;
     let active = true;
-    const timer = setTimeout(async () => {
-      const url = "frame?id=" + clip.id + "&t=" + time + "&";
-      const pair = [url + "s=0&x=1", url + options].map((src) => {
-        const img = new Image();
-        img.src = src;
-        return img;
-      });
-      try {
-        await Promise.all(pair.map((i) => i.decode()));
-        if (active) show(pair.map((i) => i.src));
-      } catch {
-        if (active) fail(true);
-      }
-    }, 240);
+    const timer = setTimeout(
+      async () => {
+        const url = "frame?id=" + clip.id + "&t=" + time + "&";
+        const pair = [url + "s=0&x=1", url + options].map((src) => {
+          const img = new Image();
+          img.src = src;
+          return img;
+        });
+        try {
+          await Promise.all(pair.map((i) => i.decode()));
+          if (active) show(pair.map((i) => i.src));
+        } catch {
+          if (active) fail(true);
+        }
+      },
+      ai ? 700 : 240,
+    );
     return () => {
       active = false;
       clearTimeout(timer);
@@ -203,16 +209,45 @@ function App() {
         <aside>
           <h3>{t("Netleştirme", "Enhancement")}</h3>
           <small>{t("İŞLEM MODU", "MODE")}</small>
-          <div className="mode active">
-            ϟ &nbsp; {t("Hızlı", "Fast")} <span>FFmpeg</span>
-          </div>
-          <div className="mode">
-            {t("Dengeli", "Balanced")} <span>{t("Yakında", "Planned")}</span>
-          </div>
+          {[
+            ["basic", t("Hızlı", "Fast"), "FFmpeg"],
+            ["fast", t("Yapay zekâ", "AI"), "1080p"],
+          ].map(([key, name, note]) => (
+            <button
+              key={key}
+              className={"mode " + (mode === key ? "active" : "")}
+              aria-pressed={mode === key}
+              disabled={!!busy || (key === "fast" && !clip?.fast)}
+              onClick={() => {
+                if (mode === key) return;
+                pick(key);
+                show([]);
+                done(false);
+              }}
+            >
+              {name} <span>{note}</span>
+            </button>
+          ))}
           <div className="mode">
             Ultra <span>{t("Yakında", "Planned")}</span>
           </div>
-          <label>
+          {clip && !clip.fast && (
+            <p className="note">
+              {t(
+                "Yapay zekâ modu için kısa kenarı en fazla 480 piksel olan bir video ve kurulu model gerekir.",
+                "AI mode needs a video with a short side of 480 pixels or less and an installed model.",
+              )}
+            </p>
+          )}
+          {ai && (
+            <p className="note">
+              {t(
+                "Kayıp ayrıntılar birebir geri gelmez. Önizleme birkaç saniye, dışa aktarma video süresinin birkaç katı sürer.",
+                "Lost detail does not come back exactly. A preview takes seconds; exporting takes several times the video length.",
+              )}
+            </p>
+          )}
+          <label hidden={ai}>
             <div className="row">
               {t("Keskinlik", "Sharpness")}
               <output>{strength}%</output>
@@ -227,8 +262,8 @@ function App() {
               }}
             />
           </label>
-          <small>{t("ÇIKTI BOYUTU", "OUTPUT SIZE")}</small>
-          <div className="sizes">
+          <small hidden={ai}>{t("ÇIKTI BOYUTU", "OUTPUT SIZE")}</small>
+          <div className="sizes" hidden={ai}>
             {[1, 2].map((x) => (
               <button
                 key={x}
@@ -247,9 +282,11 @@ function App() {
             MP4 · H.264
             <span>
               {clip &&
-                Math.floor((clip.width * scale) / 2) * 2 +
-                  " × " +
-                  Math.floor((clip.height * scale) / 2) * 2}
+                (ai
+                  ? clip.fast.join(" × ")
+                  : Math.floor((clip.width * scale) / 2) * 2 +
+                    " × " +
+                    Math.floor((clip.height * scale) / 2) * 2)}
             </span>
           </div>
           {ready ? (

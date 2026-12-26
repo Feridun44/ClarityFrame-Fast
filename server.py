@@ -15,7 +15,9 @@ import engine
 ROOT = Path(__file__).resolve().parent / 'dist'
 TOKEN = secrets.token_urlsafe(32)
 LOCK = threading.Lock()
+TICKET = threading.Lock()
 progress = 0
+latest = 0
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -59,6 +61,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(progress)
                 if route == 'result':
                     return self.reply(target, 'video/mp4')
+                if route == 'frame' and params.get('m') == ['fast']:
+                    return self.reply(self.fast_frame(float(params['t'][0])), 'image/jpeg')
                 if route == 'frame':
                     with LOCK:
                         data = engine.frame(source, float(params['t'][0]),
@@ -76,6 +80,17 @@ class Handler(BaseHTTPRequestHandler):
 
     do_POST = do_GET
 
+    def fast_frame(self, second):
+        global latest
+        with TICKET:
+            latest += 1
+            mine = latest
+        with LOCK:
+            # Each preview takes seconds, so skip the ones the user already moved past.
+            if mine != latest:
+                raise ValueError()
+            return engine.fast_frame(source, second)
+
     def upload(self):
         remaining = int(self.headers['Content-Length'] or 0)
         if remaining <= 0 or remaining > shutil.disk_usage(source.parent).free:
@@ -91,7 +106,7 @@ class Handler(BaseHTTPRequestHandler):
                     remaining -= len(block)
             info = engine.probe(incoming)
             incoming.replace(source)
-            self.reply(info)
+            self.reply(info | dict(fast=engine.fast_size(info)))
         finally:
             incoming.unlink(missing_ok=True)
 
@@ -106,7 +121,10 @@ class Handler(BaseHTTPRequestHandler):
 
         temp = target.with_name('processing.mp4')
         temp.unlink(missing_ok=True)
-        engine.export(source, temp, int(params['s'][0]), int(params['x'][0]), update)
+        if params.get('m') == ['fast']:
+            engine.fast_export(source, temp, update)
+        else:
+            engine.export(source, temp, int(params['s'][0]), int(params['x'][0]), update)
         temp.replace(target)
         progress = 100
         self.reply(True)

@@ -7,7 +7,9 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 import server
+from test_engine import fake_model
 
 
 class ApiTest(unittest.TestCase):
@@ -56,3 +58,20 @@ class ApiTest(unittest.TestCase):
             self.request('export?s=60&x=1', b'')
             self.assertEqual(self.request('progress'), b'100')
             self.assertIn(b'ftyp', self.request('result')[:16])
+
+    def test_fast_mode(self):
+        with tempfile.TemporaryDirectory() as folder:
+            server.host = '127.0.0.1:3333'
+            server.source = Path(folder) / 'input'
+            server.target = Path(folder) / 'output.mp4'
+            clip = Path(folder) / 'test.mp4'
+            subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i',
+                            'testsrc2=size=640x360:rate=10', '-t', '1', str(clip)], check=True)
+            with fake_model(folder):
+                self.assertEqual(json.loads(self.request('upload', clip.read_bytes()))['fast'], [1920, 1080])
+                self.assertTrue(self.request('frame?t=0.2&m=fast').startswith(b'\xff\xd8'))
+                self.request('export?m=fast', b'')
+                self.assertEqual(server.engine.probe(server.target)['width'], 1920)
+            with mock.patch.object(server.engine, 'FAST_MODEL', Path(folder) / 'missing.pt'):
+                self.assertIsNone(json.loads(self.request('upload', clip.read_bytes()))['fast'])
+                self.request('export?m=fast', b'', 400)

@@ -6,13 +6,14 @@ import os
 import subprocess
 import threading
 import time
+from fractions import Fraction
 from pathlib import Path
 from queue import Queue
 
 import numpy as np
 import torch
 
-from engine import probe
+from engine import model_input as hedef_boyut, probe
 from hizli.akis import akis_bul
 from hizli.model import AkisliAg, HizliAg
 
@@ -20,12 +21,6 @@ from hizli.model import AkisliAg, HizliAg
 def akislar(yol):
     return json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries",
         "stream=codec_type,codec_name,avg_frame_rate,color_space", "-of", "json", str(yol)]))["streams"]
-
-
-def hedef_boyut(w, h):
-    """Kısa kenarı 360 olan çift sayılı girdi boyutu."""
-    k = 360 / min(w, h)
-    return tuple(360 if s == min(w, h) else round(s * k / 2) * 2 for s in (w, h))
 
 
 def yukle(yol, cihaz):
@@ -103,6 +98,8 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16):
                 raise hatalar[0]
             cikan.put(buyut(net, tip, kare, cihaz))
             n += 1
+            if n % 10 == 0:  # Uygulama ilerlemeyi bu satırdan okur.
+                print(f"sure={n / float(Fraction(hiz)):.3f}", flush=True)
         cikan.put(None)
         isler[1].join()
         yaz.stdin.close()

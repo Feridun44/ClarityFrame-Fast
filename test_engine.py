@@ -1,6 +1,8 @@
+import contextlib
 import tempfile
 import unittest
 import subprocess
+from unittest import mock
 from pathlib import Path
 import engine
 
@@ -81,3 +83,71 @@ class Tests(unittest.TestCase):
             engine.probe(Path('missing.mp4'))
         with self.assertRaises(ValueError):
             engine.frame(Path('missing.mp4'), float('nan'), 0)
+
+
+FAKE = """#!/bin/sh
+# Stands in for `python -m hizli.infer IN OUT --model M`: writes the 3x size and reports time.
+echo sure=0.5
+exec ffmpeg -nostdin -v error -i "$3" -vf scale=1920:1080 "$4"
+"""
+
+
+@contextlib.contextmanager
+def fake_model(folder):
+    python, model = Path(folder) / 'python', Path(folder) / 'model.pt'
+    python.write_text(FAKE)
+    python.chmod(0o755)
+    model.touch()
+    with mock.patch.multiple(engine, FAST_PYTHON=python, FAST_MODEL=model, FAST_PLATFORM=True):
+        yield
+
+
+class FastTests(unittest.TestCase):
+    def clip(self, folder, size='640x360', seconds='1'):
+        clip = Path(folder) / 'clip.mp4'
+        subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', f'testsrc2=size={size}:rate=10',
+                        '-t', seconds, str(clip)], check=True)
+        return clip
+
+    def test_size_only_for_small_sources(self):
+        with tempfile.TemporaryDirectory() as folder, fake_model(folder):
+            self.assertEqual(engine.fast_size(dict(width=640, height=360)), (1920, 1080))
+            self.assertEqual(engine.fast_size(dict(width=360, height=640)), (1080, 1920))
+            self.assertIsNone(engine.fast_size(dict(width=1280, height=720)))
+            with mock.patch.object(engine, 'FAST_MODEL', Path(folder) / 'missing.pt'):
+                self.assertIsNone(engine.fast_size(dict(width=640, height=360)))
+
+    def test_export_reports_progress(self):
+        with tempfile.TemporaryDirectory() as folder, fake_model(folder):
+            out, progress = Path(folder) / 'out.mp4', []
+            engine.fast_export(self.clip(folder), out, progress.append)
+            self.assertEqual(engine.probe(out)['width'], 1920)
+            self.assertEqual(progress, [0.5])
+
+    def test_large_source_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder, fake_model(folder):
+            clip = self.clip(folder, '1280x720')
+            with self.assertRaises(ValueError):
+                engine.fast_export(clip, Path(folder) / 'out.mp4', print)
+            with self.assertRaises(ValueError):
+                engine.fast_frame(clip, 0.5)
+
+    def test_failed_model_is_an_error(self):
+        with tempfile.TemporaryDirectory() as folder, fake_model(folder):
+            engine.FAST_PYTHON.write_text('#!/bin/sh\nexit 1\n')
+            with self.assertRaises(ValueError):
+                engine.fast_export(self.clip(folder), Path(folder) / 'out.mp4', print)
+
+    def test_preview_shows_the_same_frame(self):
+        with tempfile.TemporaryDirectory() as folder, fake_model(folder):
+            clip = self.clip(folder, seconds='2')
+
+            def pixels(jpeg):
+                return subprocess.run(['ffmpeg', '-v', 'error', '-f', 'mjpeg', '-i', '-', '-vf', 'scale=64:36',
+                    '-pix_fmt', 'gray', '-f', 'rawvideo', '-'], input=jpeg, capture_output=True).stdout
+            for second in (0, 0.25, 1.3, 1.9):
+                shown = pixels(engine.fast_frame(clip, second))
+                gap = {t: sum(abs(a - b) for a, b in zip(shown, pixels(engine.frame(clip, t, 0))))
+                       for t in (0, 0.2, 0.3, 0.4, 1.2, 1.3, 1.4, 1.8, 1.9)}
+                self.assertEqual(min(gap, key=gap.get), {0.25: 0.3}.get(second, second))
+

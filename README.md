@@ -15,7 +15,20 @@ Python 3.10+ ile FFmpeg ve FFprobe gereklidir. FFmpeg derlemesinde libx264, AAC,
 
 Hızlı mod gürültü azaltma ve keskinleştirmeyi birlikte ayarlar. 0 değerinde her ikisi kapanır. 2× Lanczos piksel boyutunu ikiye katlar. Kayıp ayrıntıların kurtarılması garanti edilmez. Önizleme tek karedir ve genişliği en fazla 1600 pikseldir. Zamansal filtreleme ve sıkıştırma nedeniyle son video farklı görünebilir.
 
-İlk video ve varsa ilk ses akışı H.264 ve AAC olarak yazılır. Altyazılar, ek ses kanalları ve HDR korunmaz. SDR klipler önerilir. Bir oturumda tek sekme kullanın. Yalnızca güvendiğiniz videoları güncel FFmpeg ile açın. Dengeli ve Ultra planlanıyor.
+İlk video ve varsa ilk ses akışı H.264 ve AAC olarak yazılır. Altyazılar, ek ses kanalları ve HDR korunmaz. SDR klipler önerilir. Bir oturumda tek sekme kullanın. Yalnızca güvendiğiniz videoları güncel FFmpeg ile açın. Ultra planlanıyor.
+
+### Yapay zekâ modu (deneysel)
+
+Kısa kenarı en fazla 480 piksel olan videoları 1080p boyutuna büyütür. Kaynak önce 360 piksele indirildiği için daha büyük videolarda kapalıdır. Şimdilik yalnızca macOS üzerinde, Apple GPU ile çalışır.
+
+Projenin kendi modeli `hizli/` klasöründedir ve art arda gelen karelerin bilgisini birleştirir. Sıkıştırmada silinen ayrıntılar birebir geri gelmez. Önizleme son on kareyi işler ve birkaç saniye sürer.
+
+Model dosyası depoda yoktur. Mevcut sürüm indirilen videolarla da eğitildiği için dağıtılmaz. Yayımlanacak sürüm açık lisanslı videolarla yeniden eğitilmelidir. Aşağıdaki değişkenler varsayılan konumları değiştirir.
+
+- `CF_FAST_PYTHON`: PyTorch, NumPy ve OpenCV kurulu Python (varsayılan `~/tools/clarity-env/bin/python`)
+- `CF_FAST_MODEL`: model dosyası (varsayılan `veri/model/derin-15000.pt`)
+
+Bu dosyalardan biri yoksa mod arayüzde seçilemez.
 
 ## Kaynaktan geliştirme
 
@@ -28,7 +41,7 @@ Node.js 20+ ve npm ile `npm install`, ardından `npm run build` çalıştırın.
 
 ## Lisanslar
 
-React, React DOM ve Scheduler MIT lisanslıdır (THIRD_PARTY.txt). FFmpeg sistemden çağrılır, dağıtıma dahil değildir. Sistem yazı tipleri ve özgün SVG kullanılır. Harici müzik, görsel ve model yoktur. Projenin kendi dağıtım lisansı yayımdan önce seçilmelidir.
+React, React DOM ve Scheduler MIT lisanslıdır (THIRD_PARTY.txt). FFmpeg sistemden çağrılır, dağıtıma dahil değildir. Sistem yazı tipleri ve özgün SVG kullanılır. Harici müzik ve görsel yoktur. Projenin kendi dağıtım lisansı yayımdan önce seçilmelidir.
 
 ## Deneysel 1080p motoru
 
