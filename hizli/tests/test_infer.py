@@ -61,8 +61,12 @@ class InferTest(unittest.TestCase):
         self.assertEqual(bilgi(b)[0]["avg_frame_rate"], "30000/1001")
 
     def test_480p_input(self):
-        v = self.cevir("480x854", False)[0]
-        self.assertEqual(min(v["width"], v["height"]), 1080)
+        gorulen, gercek = [], infer.buyut
+        with mock.patch.object(infer, "buyut", lambda net, tip, kare, cihaz: (
+                gorulen.append(kare.shape), gercek(net, tip, kare, cihaz))[1]):
+            v = self.cevir("480x854", False)[0]
+        self.assertEqual((v["width"], v["height"]), (1080, 1920))
+        self.assertEqual(set(gorulen), {(854, 480, 3)})
 
     def test_late_video_stays_in_sync(self):
         a, g, b = (self.kok / f"gec{k}.mp4" for k in "abc")

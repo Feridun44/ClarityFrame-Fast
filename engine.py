@@ -156,10 +156,21 @@ def frame_times(path):
     return times
 
 
-def model_input(width, height):
-    """Even size with a short side of 360, which is what the model was trained on."""
+def resized(width, height, goal):
+    """Even size with the given short side."""
     short = min(width, height)
-    return tuple(360 if side == short else round(side * 360 / short / 2) * 2 for side in (width, height))
+    return tuple(goal if side == short else round(side * goal / short / 2) * 2 for side in (width, height))
+
+
+def model_input(width, height):
+    """Size the model reads. Shrinking 480p to 360p first measured worse than plain bicubic."""
+    short = min(width, height)
+    return resized(width, height, min(480, max(360, round(short / 2) * 2)))
+
+
+def model_output(width, height):
+    """Size of the finished video, with a short side of 1080."""
+    return tuple(side * 3 for side in resized(width, height, 360))
 
 
 def fast_size(info):
@@ -168,8 +179,7 @@ def fast_size(info):
         return None
     if min(info['width'], info['height']) > 480:
         return None
-    width, height = model_input(info['width'], info['height'])
-    return width * 3, height * 3
+    return model_output(info['width'], info['height'])
 
 
 def run(command, update, **options):

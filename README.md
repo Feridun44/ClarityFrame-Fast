@@ -68,7 +68,7 @@ The model is already in the repository (`models/hizli.pt`, 3 MB).
 2. Choose **AI** (1080p). Drag the line to compare the frame before and after.
 3. Export, then download the MP4. Keep the terminal open until the download ends.
 
-The AI mode accepts videos whose short side is at most 480 pixels. Larger videos would lose detail, because the model reads its input at 360p. The **Fast** mode reduces noise and sharpens videos of any size. It does not use the model, so it does not need step 3 of the installation or a Mac. `Start.bat` starts it on Windows, but Windows has not been tested.
+The AI mode accepts videos whose short side is at most 480 pixels. Larger videos would lose detail, because the model reads at most 480p. A 480p video takes about twice as long as a 360p one. The **Fast** mode reduces noise and sharpens videos of any size. It does not use the model, so it does not need step 3 of the installation or a Mac. `Start.bat` starts it on Windows, but Windows has not been tested.
 
 The output keeps the first video and audio track as H.264 and AAC. Subtitles, extra audio tracks and HDR are not kept.
 

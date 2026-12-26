@@ -68,7 +68,7 @@ Model zaten depodadır (`models/hizli.pt`, 3 MB).
 2. **Yapay zekâ** (1080p) modunu seçin. Çizgiyi sürükleyerek karenin önceki ve sonraki halini karşılaştırın.
 3. Dışa aktarın, ardından MP4'ü indirin. İndirme bitene kadar terminali açık tutun.
 
-Yapay zekâ modu kısa kenarı en fazla 480 piksel olan videoları kabul eder. Model girdiyi 360p olarak okuduğu için daha büyük videolar ayrıntı kaybederdi. **Hızlı** mod her boyuttaki videoda gürültüyü azaltır ve keskinleştirir. Modeli kullanmadığı için kurulumun 3. adımını ve Mac gerektirmez. `Start.bat` bu modu Windows'ta başlatır, ancak Windows denenmedi.
+Yapay zekâ modu kısa kenarı en fazla 480 piksel olan videoları kabul eder. Model en fazla 480p okuduğu için daha büyük videolar ayrıntı kaybederdi. 480p video, 360p videonun yaklaşık iki katı sürer. **Hızlı** mod her boyuttaki videoda gürültüyü azaltır ve keskinleştirir. Modeli kullanmadığı için kurulumun 3. adımını ve Mac gerektirmez. `Start.bat` bu modu Windows'ta başlatır, ancak Windows denenmedi.
 
 Çıktıda ilk video ve ses akışı H.264 ve AAC olarak kalır. Altyazılar, ek ses akışları ve HDR korunmaz.
 
