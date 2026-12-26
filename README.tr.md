@@ -2,7 +2,7 @@
 
 [English](README.md) | Türkçe
 
-ClarityFrame, düşük kaliteli videoyu kendi Mac'inizde 1080p'ye büyütür. Bu proje için eğitilmiş küçük bir model kullanır. Videonuz bilgisayarınızdan çıkmaz.
+ClarityFrame, düşük kaliteli videoyu kendi Mac'inizde 1080p'ye, 720p videoyu ise 4K'ya büyütür. Bu proje için eğitilmiş küçük bir model kullanır. Videonuz bilgisayarınızdan çıkmaz.
 
 ![Soldan sağa: 360p girdi, realesrgan-x4plus, ClarityFrame ve orijinal](docs/comparison.jpg)
 
@@ -20,7 +20,7 @@ Gerçek 1080p videoya benzerlik, eğitim ve doğrulama kümelerinde olmayan dör
 | İsviçre | **.847** | .822 | .837 | .836 |
 | **Ortalama** | **.813** | .785 | .793 | .795 |
 
-ClarityFrame, Apple M2'de kare başına yaklaşık 0,2 saniye sürer. realesrgan-x4plus aynı bilgisayarda kare başına yaklaşık 7 saniye sürdü.
+ClarityFrame, Apple M2'de 360p videoda kare başına yaklaşık 0,2 saniye sürer. realesrgan-x4plus aynı bilgisayarda kare başına yaklaşık 7 saniye sürdü.
 
 **Ne beklemelisiniz**
 
@@ -65,10 +65,22 @@ Model zaten depodadır (`models/hizli.pt`, 3 MB).
 ## Kullanım
 
 1. Tarayıcıda açılan sayfaya bir MP4, MOV, MKV veya AVI dosyası bırakın.
-2. **Yapay zekâ** (1080p) modunu seçin. Çizgiyi sürükleyerek karenin önceki ve sonraki halini karşılaştırın.
+2. **Yapay zekâ** modunu seçin. Çizgiyi sürükleyerek karenin önceki ve sonraki halini karşılaştırın.
 3. Dışa aktarın, ardından MP4'ü indirin. İndirme bitene kadar terminali açık tutun.
 
-Yapay zekâ modu kısa kenarı en fazla 480 piksel olan videoları kabul eder. Model en fazla 480p okuduğu için daha büyük videolar ayrıntı kaybederdi. 480p video, 360p videonun yaklaşık iki katı sürer. **Hızlı** mod her boyuttaki videoda gürültüyü azaltır ve keskinleştirir. Modeli kullanmadığı için kurulumun 3. adımını ve Mac gerektirmez. `Start.bat` bu modu Windows'ta başlatır, ancak Windows denenmedi.
+Yapay zekâ modunun çıktı boyutu, videonuzun kısa kenarına bağlıdır. Süreler Apple M2 içindir.
+
+| Kaynak | Çıktı | Kare başına süre | 30 fps'lik bir dakika |
+|---|---|---|---|
+| 360p'ye kadar | 1080p | 0,2 sn | 6 dakika |
+| 480p | 1080p | 0,3 sn | 9 dakika |
+| 720p | 4K (2160p) | 0,6 sn | 19 dakika |
+
+480p ile 720p arasındaki boyutlar üç katına çıkar. Yapay zekâ modu 720p'den büyük videoları kabul etmez.
+
+Model 360p girdiyle eğitildi. Yine de 4K orijinali olan iki 720p klipte bikübik büyütmeyi geçti: SSIM .850'ye karşı .832 ve .783'e karşı .748.
+
+**Hızlı** mod her boyuttaki videoda gürültüyü azaltır ve keskinleştirir. Modeli kullanmadığı için kurulumun 3. adımını ve Mac gerektirmez. `Start.bat` bu modu Windows'ta başlatır, ancak Windows denenmedi.
 
 Çıktıda ilk video ve ses akışı H.264 ve AAC olarak kalır. Altyazılar, ek ses akışları ve HDR korunmaz.
 

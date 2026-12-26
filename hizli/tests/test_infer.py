@@ -68,6 +68,10 @@ class InferTest(unittest.TestCase):
         self.assertEqual((v["width"], v["height"]), (1080, 1920))
         self.assertEqual(set(gorulen), {(854, 480, 3)})
 
+    def test_720p_becomes_4k(self):
+        v = self.cevir("1280x720", False)[0]
+        self.assertEqual((v["width"], v["height"], v["nb_read_frames"]), (3840, 2160, "10"))
+
     def test_late_video_stays_in_sync(self):
         a, g, b = (self.kok / f"gec{k}.mp4" for k in "abc")
         uret(a, "360x640")

@@ -21,6 +21,8 @@ function App() {
     [drag, highlight] = useState(false);
   const input = useRef(null);
   const ai = mode === "fast";
+  const short = clip?.fast && Math.min(...clip.fast);
+  const target = !short ? "1080p / 4K" : short === 2160 ? "4K" : short + "p";
   const options = ai ? "m=fast" : "s=" + strength + "&x=" + scale;
   async function post(route, body) {
     const response = await fetch(route, { method: "POST", body });
@@ -214,7 +216,7 @@ function App() {
           <small>{t("İŞLEM MODU", "MODE")}</small>
           {[
             ["basic", t("Hızlı", "Fast"), "FFmpeg"],
-            ["fast", t("Yapay zekâ", "AI"), "1080p"],
+            ["fast", t("Yapay zekâ", "AI"), target],
           ].map(([key, name, note]) => (
             <button
               key={key}
@@ -237,16 +239,16 @@ function App() {
           {clip && !clip.fast && (
             <p className="note">
               {t(
-                "Yapay zekâ modu için kısa kenarı en fazla 480 piksel olan bir video ve kurulu model gerekir.",
-                "AI mode needs a video with a short side of 480 pixels or less and an installed model.",
+                "Yapay zekâ modu için kısa kenarı en fazla 720 piksel olan bir video ve kurulu model gerekir.",
+                "AI mode needs a video with a short side of 720 pixels or less and an installed model.",
               )}
             </p>
           )}
           {ai && (
             <p className="note">
               {t(
-                "Kayıp ayrıntılar birebir geri gelmez. Önizleme birkaç saniye, dışa aktarma video süresinin birkaç katı sürer.",
-                "Lost detail does not come back exactly. A preview takes seconds; exporting takes several times the video length.",
+                "Kayıp ayrıntılar birebir geri gelmez. Önizleme birkaç saniye sürer. Dışa aktarma videonun kendisinden çok daha uzun sürer.",
+                "Lost detail does not come back exactly. A preview takes seconds; exporting takes much longer than the video itself.",
               )}
             </p>
           )}
