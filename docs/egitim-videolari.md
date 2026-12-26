@@ -1,6 +1,8 @@
-# Eğitim videosu adayları
+# Eğitim videoları
 
-Durum: onay bekliyor, hiçbiri indirilmedi. Kaynak Wikimedia Commons. Lisans ve boyut 2026-12-25 tarihinde Commons kayıtlarından okundu, içerik izlenmedi.
+`models/hizli.pt` bu videolarla hazırlandı: 16'sı eğitimde, 4'ü doğrulamada kullanıldı. Kaynak Wikimedia Commons. Lisans ve boyut 2026-12-25 tarihinde Commons kayıtlarından okundu. Videolar kısa kliplere bölündü, küçültüldü ve yapay olarak bozuldu. Sahipleri bu projeyi desteklemiş sayılmaz.
+
+Lisans metinleri: [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 Toplam 20 video, 3828 MB.
 

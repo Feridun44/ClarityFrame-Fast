@@ -2,6 +2,7 @@
   "name": "clarityframe",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "build": "node build.cjs",
     "start": "npm run build && python3 server.py",
