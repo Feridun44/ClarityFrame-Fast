@@ -91,7 +91,7 @@ class UAyirt(nn.Module):
         self.cik3, self.cik2, self.cik1 = c(4 * k, 4 * k), c(4 * k, 2 * k), c(2 * k, k)
         self.son = nn.Sequential(c(k, k), nn.Conv2d(k, 1, 3, padding=1))
 
-    def forward(self, x):
+    def forward(self, x, ozellik=False):
         def b(v):
             return F.interpolate(v, scale_factor=2, mode="bilinear", align_corners=False)
         x = x * 2 - 1
@@ -100,9 +100,11 @@ class UAyirt(nn.Module):
         a = self.giris(torch.cat((x, *(x * (yer == i) for i in range(9))), 1))
         b1 = self.in1(a)
         b2 = self.in2(b1)
-        y = self.cik3(b(self.in3(b2))) + b2
+        b3 = self.in3(b2)
+        y = self.cik3(b(b3)) + b2
         y = self.cik2(b(y)) + b1
-        return self.son(self.cik1(b(y)) + a)
+        puan = self.son(self.cik1(b(y)) + a)
+        return (puan, (b1, b2, b3)) if ozellik else puan
 
 
 def titreme_kaybi(hata, akis, lr=None):

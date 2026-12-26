@@ -1,0 +1,154 @@
+"""Akışlı modele yalnız temiz dizilerde doku öğret."""
+
+import argparse
+import hashlib
+import json
+import math
+from pathlib import Path
+import time
+
+import torch
+import torch.nn.functional as F
+
+from hizli.dataset import Diziler
+from hizli.harman import baslat
+from hizli.losses import UAyirt, izgara_kaybi, titreme_kaybi
+from hizli.train import kaydet
+from hizli.train_gan import ORNEK
+
+ADET = (2, 1, 1)
+G_HIZ, D_HIZ = 3e-5, 1e-4
+BETALAR = (.9, .99)
+ESLEME, GAN, IZGARA = .10, .15, 2.
+EMA = .998
+
+
+def _temiz(y, hr, sec):
+    return tuple(v[:ADET[0], sec].flatten(0, 1) for v in (y, hr))
+
+
+def doku_kaybi(ayirt, y, hr, sec):
+    """Sabit ayırt edicide kanal ölçeğine göre L1 ve üretici GAN kaybı."""
+    p, q = _temiz(y, hr, sec)
+    with torch.no_grad():
+        _, hedef = ayirt(q, ozellik=True)
+    puan, ozellik = ayirt(p, ozellik=True)
+    fark = []
+    for a, b in zip(ozellik, hedef):
+        olcek = b.abs().mean((0, 2, 3)).clamp_min(1e-4)
+        fark.append(((a - b).abs().mean((0, 2, 3)) / olcek).mean())
+    return torch.stack(fark).mean(), F.softplus(-puan).mean()
+
+
+def _agirlik(taban, gan, net, oran):
+    # İnce kol ve ana çıkışın paylaştığı son artık blok.
+    w = net.govde[-1].govde[-1].weight
+    a, b = (torch.autograd.grad(k, w, retain_graph=True)[0].norm() for k in (taban, gan))
+    return (oran * a / (b + 1e-6)).detach()
+
+
+def _adim(net, ayirt, opt, d_opt, yigin, sec, ramp):
+    lr, hr, akis = yigin
+    opt.zero_grad(set_to_none=True)
+    d_opt.zero_grad(set_to_none=True)
+    y = net(lr, akis)
+    hata = y - hr
+    piksel = (hata.square() + 1e-6).sqrt().mean()
+    titreme = titreme_kaybi(hata, akis, lr)
+    izgara = izgara_kaybi(hata)
+    kayip = piksel + titreme + IZGARA * izgara
+
+    p, q = _temiz(y.detach(), hr, sec)
+    d_kayip = F.softplus(-ayirt(q)).mean() + F.softplus(ayirt(p)).mean()
+    d_kayip.backward()
+    torch.nn.utils.clip_grad_norm_(ayirt.parameters(), 10, error_if_nonfinite=True)
+
+    esleme = agirlik = y.new_zeros(())
+    if ramp > 0:
+        # Gerçek ve üretilmiş karelerde spektral normalizasyon aynı kalsın.
+        ayirt.eval().requires_grad_(False)
+        esleme, gan = doku_kaybi(ayirt, y, hr, sec)
+        kayip = kayip + ESLEME * esleme
+        agirlik = _agirlik(kayip, gan, net, GAN * ramp)
+        kayip = kayip + agirlik * gan
+        ayirt.train().requires_grad_(True)
+    kayip.backward()
+    torch.nn.utils.clip_grad_norm_(net.parameters(), .5, error_if_nonfinite=True)
+    iz = torch.stack((kayip, piksel, titreme, izgara, esleme, agirlik, d_kayip)).detach().cpu().tolist()
+    if not all(map(math.isfinite, iz)):
+        raise FloatingPointError(f"Sonlu olmayan kayıp: {iz}")
+    opt.step()
+    d_opt.step()
+    return iz
+
+
+def egit(havuzlar, basla, cikti, adim=10000, dur=None, cihaz="mps", kayit=250, ara=500,
+         isinma=500, artis=1000, ince=8, ayirt_kanal=48):
+    """Havuz sırası temiz, orta, zor. Duraklar aynı toplam adımı kullanır."""
+    cikti = Path(cikti)
+    if len(havuzlar) != 3 or len({(v.kare, v.boy) for v in havuzlar}) != 1:
+        raise ValueError("Aynı boyda üç havuz gerekli")
+    temiz = havuzlar[0]
+    son = adim if dur is None else dur
+    if not 0 < son <= adim or temiz.kare < ORNEK or temiz.boy % 8 or artis <= 0:
+        raise ValueError("Geçersiz adım, kare sayısı veya kırpım boyu")
+    torch.manual_seed(25)
+    net = baslat(torch.load(basla, map_location="cpu", weights_only=True), ince).to(cihaz)
+    ayirt = UAyirt(ayirt_kanal).to(cihaz)
+    opt = torch.optim.Adam(net.parameters(), lr=G_HIZ, betas=BETALAR)
+    d_opt = torch.optim.Adam(ayirt.parameters(), lr=D_HIZ, betas=BETALAR)
+    ort = {k: v.clone() for k, v in net.state_dict().items()}
+    liste = [hashlib.sha256(json.dumps(v.yollar).encode()).hexdigest() for v in havuzlar]
+    ayar = dict(liste=liste, kare=temiz.kare, boy=temiz.boy, adet=ADET, ornek=ORNEK,
+                isinma=isinma, artis=artis, ayirt_kanal=ayirt_kanal, g=G_HIZ, d=D_HIZ,
+                betalar=BETALAR, esleme=ESLEME, gan=GAN, izgara=IZGARA, ema=EMA,
+                basla=str(Path(basla).resolve()))
+    no = 0
+    if cikti.exists():
+        d = torch.load(cikti, map_location="cpu", weights_only=True)
+        if d["mimari"] != net.mimari or d["toplam"] != adim or d["ayar"] != ayar:
+            raise ValueError(f"{cikti} başka ayarlarla eğitilmiş")
+        for nesne, ad in ((net, "ham"), (opt, "opt"), (ayirt, "ayirt"), (d_opt, "ayirt_opt")):
+            nesne.load_state_dict(d[ad])
+        ort = {k: v.to(cihaz) for k, v in d["model"].items()}
+        no = d["adim"]
+        for v, durum in zip(havuzlar, json.loads(d["rng"]), strict=True):
+            v.rng.bit_generator.state = durum
+        del d
+
+    cikti.parent.mkdir(parents=True, exist_ok=True)
+    ilk, t0, izler = no, time.monotonic(), []
+    while no < son:
+        parcalar = [v.yigin(n) for v, n in zip(havuzlar, ADET)]
+        yigin = tuple(torch.cat(k).to(cihaz) for k in zip(*parcalar))
+        sec = temiz.rng.choice(temiz.kare, ORNEK, replace=False).tolist()
+        ramp = min(1., max(0., (no + 1 - isinma) / artis))
+        izler.append(_adim(net, ayirt, opt, d_opt, yigin, sec, ramp))
+        no += 1
+        for k, v in net.state_dict().items():
+            ort[k].lerp_(v, 1 - EMA)
+        if no % kayit == 0 or no == son:
+            kaydet(cikti, model=ort, ham=net.state_dict(), mimari=net.mimari, opt=opt.state_dict(),
+                   ayirt=ayirt.state_dict(), ayirt_opt=d_opt.state_dict(), adim=no, toplam=adim,
+                   ayar=ayar, rng=json.dumps([v.rng.bit_generator.state for v in havuzlar]))
+        if no % ara == 0:
+            kaydet(cikti.with_name(f"{cikti.stem}-{no:05}.pt"), model=ort, mimari=net.mimari)
+        if no % 100 == 0:
+            ms = (time.monotonic() - t0) * 1000 / (no - ilk)
+            k, p, t, i, e, g, d_k = izler[-1]
+            print(f"{no} kayip={k:.4f} piksel={p:.4f} titreme={t:.4f} izgara={i:.5f} "
+                  f"esleme={e:.4f} gan={g:.5f} D={d_k:.3f} {ms:.0f} ms/adim", flush=True)
+    return izler
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser()
+    for ad in ("temiz", "orta", "zor"):
+        p.add_argument("--" + ad, nargs="+", required=True)
+    p.add_argument("--basla", type=Path, required=True)
+    p.add_argument("--cikti", type=Path, required=True)
+    p.add_argument("--adim", type=int, default=10000)
+    p.add_argument("--dur", type=int)
+    a = p.parse_args()
+    havuzlar = [Diziler(kok, i) for i, kok in enumerate((a.temiz, a.orta, a.zor), 1)]
+    egit(havuzlar, a.basla, a.cikti, a.adim, a.dur)
