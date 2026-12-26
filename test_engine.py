@@ -119,13 +119,17 @@ class FastTests(unittest.TestCase):
             self.assertEqual(engine.fast_size(dict(width=640, height=360)), (1920, 1080))
             self.assertEqual(engine.fast_size(dict(width=360, height=640)), (1080, 1920))
             self.assertEqual(engine.fast_size(dict(width=480, height=854)), (1080, 1920))
-            self.assertIsNone(engine.fast_size(dict(width=1280, height=720)))
+            self.assertEqual(engine.fast_size(dict(width=1280, height=720)), (3840, 2160))
+            self.assertEqual(engine.fast_size(dict(width=720, height=1280)), (2160, 3840))
+            self.assertEqual(engine.fast_size(dict(width=960, height=540)), (2880, 1620))
+            self.assertIsNone(engine.fast_size(dict(width=1920, height=1080)))
             with mock.patch.object(engine, 'FAST_MODEL', Path(folder) / 'missing.pt'):
                 self.assertIsNone(engine.fast_size(dict(width=640, height=360)))
 
-    def test_model_reads_480p_without_shrinking_it(self):
+    def test_model_reads_up_to_720p_without_shrinking_it(self):
         for size, read in {(480, 854): (480, 854), (854, 480): (854, 480), (853, 479): (854, 480),
-                           (640, 360): (640, 360), (256, 144): (640, 360), (1280, 720): (854, 480)}.items():
+                           (640, 360): (640, 360), (256, 144): (640, 360), (1280, 720): (1280, 720),
+                           (1920, 1080): (1280, 720)}.items():
             self.assertEqual(engine.model_input(*size), read, size)
 
     def test_export_reports_progress(self):
@@ -137,7 +141,7 @@ class FastTests(unittest.TestCase):
 
     def test_large_source_is_refused(self):
         with tempfile.TemporaryDirectory() as folder, fake_model(folder):
-            clip = self.clip(folder, '1280x720')
+            clip = self.clip(folder, '1920x1080')
             with self.assertRaises(ValueError):
                 engine.fast_export(clip, Path(folder) / 'out.mp4', print)
             with self.assertRaises(ValueError):

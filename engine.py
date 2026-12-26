@@ -163,21 +163,22 @@ def resized(width, height, goal):
 
 
 def model_input(width, height):
-    """Size the model reads. Shrinking 480p to 360p first measured worse than plain bicubic."""
+    """Size the model reads. Shrinking 480p or 720p first measured worse than plain bicubic."""
     short = min(width, height)
-    return resized(width, height, min(480, max(360, round(short / 2) * 2)))
+    return resized(width, height, min(720, max(360, round(short / 2) * 2)))
 
 
 def model_output(width, height):
-    """Size of the finished video, with a short side of 1080."""
-    return tuple(side * 3 for side in resized(width, height, 360))
+    """Size of the finished video: 1080p for sources up to 480p, three times the source above that."""
+    size = resized(width, height, 360) if min(width, height) <= 480 else model_input(width, height)
+    return tuple(side * 3 for side in size)
 
 
 def fast_size(info):
     """Output size of the AI mode, or None when it cannot run or would lose detail."""
     if not (FAST_PLATFORM and FAST_PYTHON.is_file() and FAST_MODEL.is_file()):
         return None
-    if min(info['width'], info['height']) > 480:
+    if min(info['width'], info['height']) > 720:
         return None
     return model_output(info['width'], info['height'])
 

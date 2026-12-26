@@ -2,7 +2,7 @@
 
 English | [Türkçe](README.tr.md)
 
-ClarityFrame upscales low quality video to 1080p on your own Mac. It uses a small model trained for this project, and your video never leaves the computer.
+ClarityFrame upscales low quality video to 1080p, and 720p video to 4K, on your own Mac. It uses a small model trained for this project, and your video never leaves the computer.
 
 ![360p input, realesrgan-x4plus, ClarityFrame and the original side by side](docs/comparison.jpg)
 
@@ -20,7 +20,7 @@ Closeness to the real 1080p video, measured with SSIM on four videos outside the
 | Switzerland | **.847** | .822 | .837 | .836 |
 | **Average** | **.813** | .785 | .793 | .795 |
 
-On an Apple M2, ClarityFrame takes about 0.2 seconds per frame. realesrgan-x4plus took about 7 seconds per frame on the same machine.
+On an Apple M2, ClarityFrame takes about 0.2 seconds per frame for 360p video. realesrgan-x4plus took about 7 seconds per frame on the same machine.
 
 **What to expect**
 
@@ -65,10 +65,22 @@ The model is already in the repository (`models/hizli.pt`, 3 MB).
 ## Use
 
 1. Drop an MP4, MOV, MKV or AVI file on the page that opens in your browser. The page starts in Turkish and has a language button.
-2. Choose **AI** (1080p). Drag the line to compare the frame before and after.
+2. Choose **AI**. Drag the line to compare the frame before and after.
 3. Export, then download the MP4. Keep the terminal open until the download ends.
 
-The AI mode accepts videos whose short side is at most 480 pixels. Larger videos would lose detail, because the model reads at most 480p. A 480p video takes about twice as long as a 360p one. The **Fast** mode reduces noise and sharpens videos of any size. It does not use the model, so it does not need step 3 of the installation or a Mac. `Start.bat` starts it on Windows, but Windows has not been tested.
+The output size of the AI mode depends on the short side of your video. Times are for an Apple M2.
+
+| Source | Output | Time per frame | One minute at 30 fps |
+|---|---|---|---|
+| Up to 360p | 1080p | 0.2 s | 6 minutes |
+| 480p | 1080p | 0.3 s | 9 minutes |
+| 720p | 4K (2160p) | 0.6 s | 19 minutes |
+
+Sizes between 480p and 720p become three times larger. The AI mode does not accept videos above 720p.
+
+The model was trained on 360p input. On two 720p clips with a 4K original it still beat bicubic upscaling: SSIM .850 against .832, and .783 against .748.
+
+The **Fast** mode reduces noise and sharpens videos of any size. It does not use the model, so it does not need step 3 of the installation or a Mac. `Start.bat` starts it on Windows, but Windows has not been tested.
 
 The output keeps the first video and audio track as H.264 and AAC. Subtitles, extra audio tracks and HDR are not kept.
 
