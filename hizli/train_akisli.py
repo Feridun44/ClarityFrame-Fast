@@ -16,6 +16,18 @@ from hizli.model import AkisliAg
 from hizli.train import kaydet
 
 
+def _ayar(veri, yigin):
+    ayar = [veri.kare, veri.boy, yigin]
+    if veri.oran is not None:
+        ayar.append(veri.oran)
+    return ayar
+
+
+def _denetle(d, mimari, adim, ayar, cikti):
+    if d["mimari"] != mimari or d["toplam"] != adim or d["ayar"] != ayar:
+        raise ValueError(f"{cikti} başka ayarlarla eğitilmiş")
+
+
 def genislet(yol, kanal, blok):
     """`yol`daki modeli yükler. Eklenen bloklar etkisiz başlar: ilk çıktı eski modelinkidir."""
     d = torch.load(yol, map_location="cpu", weights_only=True)
@@ -39,11 +51,10 @@ def egit(veri, cikti, adim, dur=None, kanal=48, blok=8, yigin=4, cihaz="mps", ka
     net = (genislet(basla, kanal, blok) if basla else AkisliAg(kanal, blok)).to(cihaz)
     opt = torch.optim.Adam(net.parameters(), lr=hiz)
     ort = {k: v.clone() for k, v in net.state_dict().items()}
-    no, ayar = 0, [veri.kare, veri.boy, yigin]
+    no, ayar = 0, _ayar(veri, yigin)
     if cikti.exists():
         d = torch.load(cikti, map_location=cihaz, weights_only=True)
-        if d["mimari"] != net.mimari or d["toplam"] != adim or d["ayar"] != ayar:
-            raise ValueError(f"{cikti} başka ayarlarla eğitilmiş")
+        _denetle(d, net.mimari, adim, ayar, cikti)
         net.load_state_dict(d["ham"])
         opt.load_state_dict(d["opt"])
         ort, no = d["model"], d["adim"]
@@ -90,6 +101,8 @@ if __name__ == "__main__":
     p.add_argument("--hiz", type=float, default=4e-4)
     p.add_argument("--basla")
     p.add_argument("--veri", nargs="+", default=["veri/klip/egitim"])
+    p.add_argument("--oran", nargs="+", type=float)
     a = p.parse_args()
     Path(a.cikti).parent.mkdir(parents=True, exist_ok=True)
-    egit(Diziler(a.veri, 0, a.kare), a.cikti, a.adim, a.dur, a.kanal, a.blok, a.yigin, hiz=a.hiz, basla=a.basla)
+    veri = Diziler(a.veri, 0, a.kare, oran=a.oran)
+    egit(veri, a.cikti, a.adim, a.dur, a.kanal, a.blok, a.yigin, hiz=a.hiz, basla=a.basla)
