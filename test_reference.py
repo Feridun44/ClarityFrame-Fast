@@ -15,7 +15,11 @@ class ReferenceTests(unittest.TestCase):
         subprocess.run([shutil.which('cc') or 'clang', '-O3', '-std=c11',
                         '-Wall', '-Wextra', '-Werror', 'reference.c', '-lm', '-o', cls.bin],
                        check=True)
-        cls.weights = Path('models/detail.bin').read_bytes()
+        rng = random.Random(7)
+        cls.low = bytes(rng.randrange(40,201) for i in range(128*128))
+        cls.high = bytes(cls.low[(y//2)*128+x//2] for y in range(256) for x in range(256))
+        cls.weights = subprocess.check_output([cls.bin,'train','128','128'],
+                                              input=cls.low+cls.high)
         cls.args = [cls.bin, 'apply', '32', '16']
 
     def test_flat_color_and_size(self):
@@ -36,12 +40,8 @@ class ReferenceTests(unittest.TestCase):
         self.assertEqual(list(out[64*10+20:64*10+24]), [79,81,83,85])
 
     def test_train_predict(self):
-        rng = random.Random(7)
-        low = bytes(rng.randrange(40,201) for i in range(128*128))
-        high = bytes(low[(y//2)*128+x//2] for y in range(256) for x in range(256))
-        model = subprocess.check_output([self.bin,'train','128','128'], input=low+high)
-        raw = model+low+bytes(8192)
+        raw = self.weights+self.low+bytes(8192)
         def error(amount):
             out = subprocess.check_output([self.bin,'apply','128','128',amount], input=raw)
-            return sum((x-y)**2 for x,y in zip(out,high))
+            return sum((x-y)**2 for x,y in zip(out,self.high))
         self.assertLess(error('1'),error('0'))

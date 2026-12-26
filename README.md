@@ -15,7 +15,20 @@ Python 3.10+ ile FFmpeg ve FFprobe gereklidir. FFmpeg derlemesinde libx264, AAC,
 
 Hızlı mod gürültü azaltma ve keskinleştirmeyi birlikte ayarlar. 0 değerinde her ikisi kapanır. 2× Lanczos piksel boyutunu ikiye katlar. Kayıp ayrıntıların kurtarılması garanti edilmez. Önizleme tek karedir ve genişliği en fazla 1600 pikseldir. Zamansal filtreleme ve sıkıştırma nedeniyle son video farklı görünebilir.
 
-İlk video ve varsa ilk ses akışı H.264 ve AAC olarak yazılır. Altyazılar, ek ses kanalları ve HDR korunmaz. SDR klipler önerilir. Bir oturumda tek sekme kullanın. Yalnızca güvendiğiniz videoları güncel FFmpeg ile açın. Dengeli ve Ultra planlanıyor.
+İlk video ve varsa ilk ses akışı H.264 ve AAC olarak yazılır. Altyazılar, ek ses kanalları ve HDR korunmaz. SDR klipler önerilir. Bir oturumda tek sekme kullanın. Yalnızca güvendiğiniz videoları güncel FFmpeg ile açın. Ultra planlanıyor.
+
+### Yapay zekâ modu (deneysel)
+
+Kısa kenarı en fazla 480 piksel olan videoları 1080p boyutuna büyütür. Kaynak önce 360 piksele indirildiği için daha büyük videolarda kapalıdır. Şimdilik yalnızca macOS üzerinde, Apple GPU ile çalışır.
+
+Projenin kendi modeli `hizli/` klasöründedir ve art arda gelen karelerin bilgisini birleştirir. Sıkıştırmada silinen ayrıntılar birebir geri gelmez. Önizleme son on kareyi işler ve birkaç saniye sürer.
+
+Model `models/hizli.pt` dosyasındadır (3 MB). Yalnızca CC BY ve CC0 lisanslı 20 Wikimedia videosu kullanıldı: 16'sı eğitimde, 4'ü doğrulamada. Kaynaklar ve sahipleri `docs/egitim-videolari.md` dosyasındadır. Aşağıdaki değişkenler varsayılan konumları değiştirir.
+
+- `CF_FAST_PYTHON`: PyTorch, NumPy ve OpenCV kurulu Python (varsayılan `~/tools/clarity-env/bin/python`)
+- `CF_FAST_MODEL`: model dosyası (varsayılan `models/hizli.pt`)
+
+Bu dosyalardan biri yoksa mod arayüzde seçilemez.
 
 ## Kaynaktan geliştirme
 
@@ -28,7 +41,9 @@ Node.js 20+ ve npm ile `npm install`, ardından `npm run build` çalıştırın.
 
 ## Lisanslar
 
-React, React DOM ve Scheduler MIT lisanslıdır (THIRD_PARTY.txt). FFmpeg sistemden çağrılır, dağıtıma dahil değildir. Sistem yazı tipleri ve özgün SVG kullanılır. Harici müzik, görsel ve model yoktur. Projenin kendi dağıtım lisansı yayımdan önce seçilmelidir.
+React, React DOM ve Scheduler MIT lisanslıdır (THIRD_PARTY.txt). FFmpeg sistemden çağrılır, dağıtıma dahil değildir. Sistem yazı tipleri ve özgün SVG kullanılır. Harici müzik ve görsel yoktur.
+
+Projenin kodu ve `models/hizli.pt` MIT lisanslıdır (LICENSE). Bu modelin eğitim videoları ve sahipleri `docs/egitim-videolari.md` dosyasında listelenir. Videolar pakete dahil değildir.
 
 ## Deneysel 1080p motoru
 
@@ -103,20 +118,18 @@ CF_STATS artık dördüncü sütunda uzak kare katkısı en az yarım parlaklık
 Bu deneysel komut satırı modu 848×480 SDR yatay klipler içindir. Ses ilk akıştan kopyalanır. Model hesaplamaları için C11 derleyicisi ve video için FFmpeg gerekir. Aşağıdaki komut önce yedi kareli hareket düzeltmesini, ardından renk ayarını ve öğrenilmiş büyütmeyi uygular.
 
 ```bash
-CF_DETAIL=1 CF_WINDOW=7 CF_CRF=14 bash core.sh input.mp4 output.mp4 78 100 dusk reference
+CF_MODEL=custom.bin CF_DETAIL=1 CF_WINDOW=7 CF_CRF=14 bash core.sh input.mp4 output.mp4 78 100 dusk reference
 ```
 
 Bu modda ayrıntı miktarını üçüncü argüman yerine CF_DETAIL belirler. 0 kübik tabanı, 1 varsayılan tahmini seçer. Üst sınır 3. Aşırı değerler ince çizgilerde titreme, taşlarda pütür ve parlak kenarlarda hale oluşturabilir. Son aşamada hafif kontrast ve doygunluk artışı vardır.
 
 Model, 5×5 parlaklık bölgelerini kenar yönüne ve dokuya göre dokuz sınıfta değerlendirir. Her sınıf için dört çıkış konumuna ait doğrusal filtreleri düzenlileştirilmiş en küçük karelerle öğrenir. Parlaklık farkını yerel aralıkla sınırlar. 1696×960 ara çıktı orantılı biçimde büyütülüp merkezden 1920×1080 boyutuna kırpılır. Kaybolmuş gerçek ayrıntıların geri kazanımı garanti edilmez.
 
-models/detail.bin, kullanıcı referansının üst ve alt satırındaki sol görsellerden yerelde eğitilmiş 900 adet float32 katsayı içerir. Ham görseller ve video pakete dahil değildir. Farklı işlemci bayt sıralamasında modeli yeniden eğitin. Kaynağın ve katsayıların yeniden dağıtım izinlerini yayımdan önce değerlendirin.
+Bu modun modeli pakete dahil değildir, önce kendi modelinizi eğitin. Model 900 adet float32 katsayıdan oluşur ve eğitildiği makinenin işlemci bayt sıralamasını kullanır.
 
-Kendi modelinizi eğitmek için kullanma hakkınız olan temiz, tercihen 640×384 görüntüler verin. Çeşitli kenarlar gereklidir. Çok az örnek içeren bir sınıf olursa eğitim hata verir.
+Eğitim için kullanma hakkınız olan temiz, tercihen 640×384 görüntüler verin. Çeşitli kenarlar gereklidir. Çok az örnek içeren bir sınıf olursa eğitim hata verir.
 
 ```bash
 bash train-reference.sh custom.bin clean1.png clean2.png
 CF_MODEL=custom.bin bash core.sh input.mp4 output.mp4 78 100 dusk reference
 ```
-
-Doğrulama için aynı referansın eğitim dışında bırakılmış orta satırı üç farklı Gauss bulanıklığıyla 320×192 boyutuna indirildi. 640×384 parlaklık kanalında modelin PSNR değerleri 39,90 / 37,98 / 35,12 dB, aynı uygulamanın kübik tabanında 37,00 / 34,75 / 32,98 dB ölçüldü. Bu sentetik testte temizleme ve son renk işlemleri kapalıdır. Gerçek video için yüksek çözünürlüklü bir doğrulama kaynağı yoktur.

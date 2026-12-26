@@ -1,12 +1,16 @@
+import contextlib
 import http.client
 import json
 import socket
 import subprocess
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 import server
+from test_engine import fake_model
 
 
 class ApiTest(unittest.TestCase):
@@ -14,7 +18,11 @@ class ApiTest(unittest.TestCase):
         client, worker = socket.socketpair()
         with client, worker:
             client.settimeout(20)
-            thread = threading.Thread(target=server.Handler, args=(worker, ('local', 1), None))
+            def serve():
+                server.Handler(worker, ('local', 1), None)
+                with contextlib.suppress(OSError):
+                    worker.shutdown(socket.SHUT_WR)
+            thread = threading.Thread(target=serve)
             thread.start()
             conn = http.client.HTTPConnection(server.host)
             conn.sock = client
@@ -26,6 +34,15 @@ class ApiTest(unittest.TestCase):
             thread.join()
             self.assertEqual(response.status, status)
             return data
+
+    def test_missing_asset(self):
+        with tempfile.TemporaryDirectory() as folder:
+            server.host = '127.0.0.1:3333'
+            root, server.ROOT = server.ROOT, Path(folder)
+            try:
+                self.assertEqual(self.request('', status=400), b'false')
+            finally:
+                server.ROOT = root
 
     def test_workflow(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -42,3 +59,32 @@ class ApiTest(unittest.TestCase):
             self.request('export?s=60&x=1', b'')
             self.assertEqual(self.request('progress'), b'100')
             self.assertIn(b'ftyp', self.request('result')[:16])
+
+    def test_fast_mode(self):
+        with tempfile.TemporaryDirectory() as folder:
+            server.host = '127.0.0.1:3333'
+            server.source = Path(folder) / 'input'
+            server.target = Path(folder) / 'output.mp4'
+            clip = Path(folder) / 'test.mp4'
+            subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i',
+                            'testsrc2=size=640x360:rate=10', '-t', '1', str(clip)], check=True)
+            with fake_model(folder):
+                self.assertEqual(json.loads(self.request('upload', clip.read_bytes()))['fast'], [1920, 1080])
+                self.assertTrue(self.request('frame?t=0.2&m=fast').startswith(b'\xff\xd8'))
+                self.request('export?m=fast', b'')
+                self.assertEqual(server.engine.probe(server.target)['width'], 1920)
+            with mock.patch.object(server.engine, 'FAST_MODEL', Path(folder) / 'missing.pt'):
+                self.assertIsNone(json.loads(self.request('upload', clip.read_bytes()))['fast'])
+                self.request('export?m=fast', b'', 400)
+
+    def test_progress_restarts_while_waiting(self):
+        server.host = '127.0.0.1:3333'
+        server.progress = 100
+        with tempfile.TemporaryDirectory() as folder:
+            server.source, server.target = Path(folder) / 'none', Path(folder) / 'output.mp4'
+            with server.LOCK:  # A preview is still running.
+                waiting = threading.Thread(target=self.request, args=('export?s=0&x=1', b'', 400))
+                waiting.start()
+                time.sleep(0.3)
+                self.assertEqual(self.request('progress'), b'0')
+            waiting.join()

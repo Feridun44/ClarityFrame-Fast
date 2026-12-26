@@ -1,10 +1,21 @@
 import json
 import math
+import os
 import subprocess
+import sys
+import tempfile
+from fractions import Fraction
 from pathlib import Path
 
 FF = ['ffmpeg', '-nostdin', '-v', 'error', '-protocol_whitelist', 'file',
       '-format_whitelist', 'mov,matroska,webm,avi,mpegts,mpeg']
+
+# The AI mode runs in its own Python because it needs PyTorch.
+HERE = Path(__file__).resolve().parent
+FAST_PYTHON = Path(os.environ.get('CF_FAST_PYTHON') or Path.home() / 'tools/clarity-env/bin/python')
+FAST_MODEL = Path(os.environ.get('CF_FAST_MODEL') or HERE / 'models/hizli.pt').absolute()
+FAST_PLATFORM = sys.platform == 'darwin'  # Runs on the Apple GPU.
+FAST_CONTEXT = 9  # Earlier frames the preview feeds the model, which carries detail over time.
 
 
 def probe(path):
@@ -12,12 +23,26 @@ def probe(path):
         info = json.loads(subprocess.check_output([
             'ffprobe', '-v', 'error', '-protocol_whitelist', 'file',
             '-format_whitelist', FF[-1], '-select_streams', 'V:0',
-            '-show_entries', 'stream=width,height:format=duration',
+            '-show_entries', 'stream=width,height,duration,start_time'
+            ':stream_side_data=rotation:stream_tags=rotate:format=duration,start_time',
             '-of', 'json', str(path)], stderr=subprocess.DEVNULL, timeout=30))
-        duration = float(info['format']['duration'])
+        stream, container = info['streams'][0], info['format']
+        # Input seeking counts from the container start. A longer audio track
+        # must not extend the timeline, but a late video start must.
+        if 'duration' in stream:
+            duration = (float(stream['duration']) + float(stream.get('start_time', 0))
+                        - float(container.get('start_time', 0)))
+        else:
+            duration = float(container['duration'])
         if not math.isfinite(duration) or duration <= 0:
             raise ValueError()
-        return dict(info['streams'][0], duration=duration)
+        rotation = next((side['rotation'] for side in stream.get('side_data_list', [])
+                         if 'rotation' in side), stream.get('tags', {}).get('rotate', 0))
+        width, height = stream['width'], stream['height']
+        # FFmpeg applies quarter-turn display rotation on decode; other angles keep the canvas.
+        if abs(round(float(rotation))) % 180 == 90:
+            width, height = height, width
+        return dict(width=width, height=height, duration=duration)
     except (KeyError, IndexError, subprocess.SubprocessError) as error:
         raise ValueError('Invalid video') from error
 
@@ -35,10 +60,165 @@ def filters(strength, scale):
 
 
 def frame(path, second, strength, scale=1):
-    return subprocess.check_output(FF + ['-ss', str(second), '-i', str(path),
-        '-map', '0:V:0', '-frames:v', '1', '-vf', filters(strength, scale)
-        + ",scale='min(iw,1600)':-2", '-q:v', '2', '-c:v', 'mjpeg',
-        '-f', 'image2pipe', '-'], timeout=60)
+    if not math.isfinite(second) or second < 0:
+        raise ValueError()
+    chain = filters(strength, scale) + ",scale='min(iw,1600)':-2"
+
+    def grab(before, after=0.0):
+        return subprocess.run(FF + ['-ss', f'{before:.6f}', '-i', str(path), '-ss', f'{after:.6f}',
+            '-map', '0:V:0', '-frames:v', '1', '-vf', chain, '-q:v', '2', '-c:v', 'mjpeg',
+            '-f', 'image2pipe', '-'], capture_output=True, timeout=60)
+
+    def plans():
+        yield second, 0
+        # Past the last video frame, show that frame instead.
+        target = min(second, last_frame_time(path))
+        yield target, 0
+        # Sparse keyframes (one-GOP MPEG-TS) defeat input seeking; decode the rest.
+        yield max(0, target - 10), min(10, target)
+        yield 0, target
+
+    if not has_times(path):
+        times = frame_times(path)
+        return still(['-i', str(path), '-map', '0:V:0'], f'select=eq(n\\,{frame_at(times, second)}),' + chain)
+    for before, after in plans():
+        result = grab(before, after)
+        if not result.returncode and result.stdout:
+            return result.stdout
+        # Only "nothing decoded" moves on. Older FFmpeg exits 0 with no output,
+        # newer reports that no packets arrived; other errors stay errors.
+        if result.returncode and b'received no packets' not in result.stderr:
+            raise subprocess.CalledProcessError(result.returncode, 'ffmpeg', stderr=result.stderr)
+    raise ValueError('No video frame')
+
+
+def still(source, chain):
+    data = subprocess.run(FF + source + ['-vf', chain, '-fps_mode', 'passthrough', '-frames:v', '1',
+        '-q:v', '2', '-c:v', 'mjpeg', '-f', 'image2pipe', '-'], capture_output=True, timeout=60, check=True).stdout
+    if not data:
+        raise ValueError('No video frame')
+    return data
+
+
+def has_times(path):
+    """AVI files with B-frames store no display times, and seeking in them picks wrong frames."""
+    packets = json.loads(subprocess.check_output(['ffprobe', '-v', 'error',
+        '-protocol_whitelist', 'file', '-format_whitelist', FF[-1], '-select_streams', 'V:0',
+        '-read_intervals', '%+#32', '-show_entries', 'packet=pts_time', '-of', 'json', str(path)],
+        timeout=30)).get('packets', [])
+    return all(p.get('pts_time') not in (None, 'N/A') for p in packets)
+
+
+def frame_at(times, second):
+    """Index of the first frame at or after `second`, or of the last one."""
+    return next((i for i, time in enumerate(times) if time >= second - 1e-6), len(times) - 1)
+
+
+def last_frame_time(path):
+    """Seek position of the last video frame, read from packet headers without decoding."""
+    start = float(json.loads(subprocess.check_output(['ffprobe', '-v', 'error',
+        '-protocol_whitelist', 'file', '-format_whitelist', FF[-1],
+        '-show_entries', 'format=start_time', '-of', 'json', str(path)],
+        timeout=30))['format'].get('start_time', 0))
+    end, window = probe(path)['duration'], 2
+    while True:
+        packets = json.loads(subprocess.check_output(['ffprobe', '-v', 'error',
+            '-protocol_whitelist', 'file', '-format_whitelist', FF[-1],
+            '-select_streams', 'V:0', '-read_intervals', f'{max(0, end - window):.3f}%',
+            '-show_entries', 'packet=pts_time', '-of', 'json', str(path)],
+            timeout=60)).get('packets', [])
+        times = [float(p['pts_time']) for p in packets if p.get('pts_time') not in (None, 'N/A')]
+        if times or window >= end:
+            break
+        window *= 4
+    if not times:
+        raise ValueError('No video frame')
+    # Seek 50 ms early: input seeking rebases timestamps, and landing just past the
+    # last frame would drop it. At high frame rates this shows a frame a little earlier.
+    return max(0, max(times) - start - 0.05)
+
+
+def frame_times(path):
+    """Seek position of every shown video frame, read without decoding."""
+    info = json.loads(subprocess.check_output(['ffprobe', '-v', 'error',
+        '-protocol_whitelist', 'file', '-format_whitelist', FF[-1], '-select_streams', 'V:0',
+        '-show_entries', 'packet=pts_time,flags:format=start_time:stream=avg_frame_rate', '-of', 'json', str(path)], timeout=60))
+    start = float(info['format'].get('start_time', 0))
+    if not has_times(path):
+        # Such files have a constant frame rate, so the position in the file gives the time.
+        rate = float(Fraction(info['streams'][0]['avg_frame_rate']))
+        return [i / rate for i in range(len(info['packets']))]
+    # Edit lists mark hidden frames with D.
+    times = sorted(float(p['pts_time']) - start for p in info.get('packets', [])
+                   if p.get('pts_time') not in (None, 'N/A') and 'D' not in p.get('flags', ''))
+    if not times:
+        raise ValueError('No video frame')
+    return times
+
+
+def model_input(width, height):
+    """Even size with a short side of 360, which is what the model was trained on."""
+    short = min(width, height)
+    return tuple(360 if side == short else round(side * 360 / short / 2) * 2 for side in (width, height))
+
+
+def fast_size(info):
+    """Output size of the AI mode, or None when it cannot run or would lose detail."""
+    if not (FAST_PLATFORM and FAST_PYTHON.is_file() and FAST_MODEL.is_file()):
+        return None
+    if min(info['width'], info['height']) > 480:
+        return None
+    width, height = model_input(info['width'], info['height'])
+    return width * 3, height * 3
+
+
+def run(command, update, **options):
+    with subprocess.Popen(command, stdout=subprocess.PIPE, text=True, **options) as process:
+        for line in process.stdout:
+            seconds = update_time(line)
+            if seconds is not None:
+                update(seconds)
+        if process.wait():
+            raise ValueError('Encoding failed')
+
+
+def update_time(line):
+    key, _, value = line.strip().partition('=')
+    if key == 'out_time_us' and value.isdigit():
+        return int(value) / 1e6
+    if key == 'sure':
+        return float(value)
+    return None
+
+
+def fast_export(path: Path, target: Path, update):
+    if not fast_size(probe(path)):
+        raise ValueError('AI mode unavailable')
+    run([str(FAST_PYTHON), '-m', 'hizli.infer', str(Path(path).absolute()), str(Path(target).absolute()),
+         '--model', str(FAST_MODEL)], update, cwd=HERE)
+
+
+def fast_frame(path, second):
+    """The AI version of the frame that `frame` shows at the same time."""
+    if not math.isfinite(second) or second < 0:
+        raise ValueError()
+    if not fast_size(probe(path)):
+        raise ValueError('AI mode unavailable')
+    times, timed = frame_times(path), has_times(path)
+    if timed and second > times[-1]:
+        second = last_frame_time(path)
+    last = frame_at(times, second)
+    first = max(0, last - FAST_CONTEXT)
+    seek = ['-ss', f'{max(0, times[first] - 0.001):.6f}'] if timed else []
+    pick = '' if timed else f'select=gte(n\\,{first}),'
+    with tempfile.TemporaryDirectory() as folder:
+        part, big = Path(folder) / 'part.mkv', Path(folder) / 'big.mp4'
+        # The model sees the frames one after another, so their real spacing does not matter here.
+        subprocess.run(FF + seek + ['-i', str(path), '-map', '0:V:0',
+            '-vf', pick + 'settb=1/30,setpts=N,fps=30', '-frames:v', str(last - first + 1),
+            '-c:v', 'libx264', '-qp', '0', '-preset', 'ultrafast', str(part)], check=True, timeout=60)
+        fast_export(part, big, lambda seconds: None)
+        return still(['-i', str(big)], "reverse,scale='min(iw,1600)':-2")
 
 
 def export(path: Path, target: Path, strength, scale, update):
@@ -46,9 +226,4 @@ def export(path: Path, target: Path, strength, scale, update):
         '-vf', filters(strength, scale), '-c:v', 'libx264', '-preset', 'fast',
         '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k',
         '-movflags', '+faststart', '-progress', 'pipe:1', '-n', str(target)]
-    with subprocess.Popen(command, stdout=subprocess.PIPE, text=True) as process:
-        for line in process.stdout:
-            if line.startswith('out_time_us=') and line[12:].strip().isdigit():
-                update(int(line[12:]) / 1e6)
-        if process.wait():
-            raise ValueError('Encoding failed')
+    run(command, update)

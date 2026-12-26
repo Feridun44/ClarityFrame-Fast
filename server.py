@@ -15,7 +15,9 @@ import engine
 ROOT = Path(__file__).resolve().parent / 'dist'
 TOKEN = secrets.token_urlsafe(32)
 LOCK = threading.Lock()
+TICKET = threading.Lock()
 progress = 0
+latest = 0
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -26,9 +28,11 @@ class Handler(BaseHTTPRequestHandler):
         file = isinstance(data, Path)
         if not file and not isinstance(data, bytes):
             data = json.dumps(data).encode()
+        # Measure before sending the status line, so a missing file can still get a clean 400.
+        size = data.stat().st_size if file else len(data)
         self.send_response(status)
         self.send_header('Content-Type', mime)
-        self.send_header('Content-Length', str(data.stat().st_size if file else len(data)))
+        self.send_header('Content-Length', str(size))
         self.send_header('Cache-Control', 'no-store')
         self.send_header('Referrer-Policy', 'same-origin')
         self.send_header('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
@@ -42,6 +46,7 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(data)
 
     def do_GET(self):
+        global progress
         url = urlsplit(self.path)
         if self.headers.get('Host') != host or not url.path.startswith('/' + TOKEN + '/'):
             return self.send_error(404)
@@ -57,14 +62,16 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(progress)
                 if route == 'result':
                     return self.reply(target, 'video/mp4')
+                if route == 'frame' and params.get('m') == ['fast']:
+                    return self.reply(self.fast_frame(float(params['t'][0])), 'image/jpeg')
                 if route == 'frame':
                     with LOCK:
                         data = engine.frame(source, float(params['t'][0]),
                                             int(params['s'][0]), int(params['x'][0]))
-                        if not data:
-                            data = engine.frame(source, 0, int(params['s'][0]), int(params['x'][0]))
                     return self.reply(data, 'image/jpeg')
             elif self.headers.get('Origin') == 'http://' + host:
+                if route == 'export':
+                    progress = 0  # The old 100% must not show while this waits for a preview.
                 with LOCK:
                     if route == 'upload':
                         return self.upload()
@@ -75,6 +82,17 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(False, status=400)
 
     do_POST = do_GET
+
+    def fast_frame(self, second):
+        global latest
+        with TICKET:
+            latest += 1
+            mine = latest
+        with LOCK:
+            # Each preview takes seconds, so skip the ones the user already moved past.
+            if mine != latest:
+                raise ValueError()
+            return engine.fast_frame(source, second)
 
     def upload(self):
         remaining = int(self.headers['Content-Length'] or 0)
@@ -91,7 +109,7 @@ class Handler(BaseHTTPRequestHandler):
                     remaining -= len(block)
             info = engine.probe(incoming)
             incoming.replace(source)
-            self.reply(info)
+            self.reply(info | dict(fast=engine.fast_size(info)))
         finally:
             incoming.unlink(missing_ok=True)
 
@@ -106,7 +124,10 @@ class Handler(BaseHTTPRequestHandler):
 
         temp = target.with_name('processing.mp4')
         temp.unlink(missing_ok=True)
-        engine.export(source, temp, int(params['s'][0]), int(params['x'][0]), update)
+        if params.get('m') == ['fast']:
+            engine.fast_export(source, temp, update)
+        else:
+            engine.export(source, temp, int(params['s'][0]), int(params['x'][0]), update)
         temp.replace(target)
         progress = 100
         self.reply(True)
