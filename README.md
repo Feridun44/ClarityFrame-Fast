@@ -45,8 +45,6 @@ React, React DOM ve Scheduler MIT lisanslıdır (THIRD_PARTY.txt). FFmpeg sistem
 
 Projenin kodu ve `models/hizli.pt` MIT lisanslıdır (LICENSE). Bu modelin eğitim videoları ve sahipleri `docs/egitim-videolari.md` dosyasında listelenir. Videolar pakete dahil değildir.
 
-`models/detail.bin` MIT lisansının kapsamı dışındadır. Eğitildiği referansın yeniden dağıtım izni doğrulanmadı.
-
 ## Deneysel 1080p motoru
 
 macOS veya Linux üzerinde bir C derleyicisi, FFmpeg ve FFprobe ile çalıştırın.
@@ -120,20 +118,18 @@ CF_STATS artık dördüncü sütunda uzak kare katkısı en az yarım parlaklık
 Bu deneysel komut satırı modu 848×480 SDR yatay klipler içindir. Ses ilk akıştan kopyalanır. Model hesaplamaları için C11 derleyicisi ve video için FFmpeg gerekir. Aşağıdaki komut önce yedi kareli hareket düzeltmesini, ardından renk ayarını ve öğrenilmiş büyütmeyi uygular.
 
 ```bash
-CF_DETAIL=1 CF_WINDOW=7 CF_CRF=14 bash core.sh input.mp4 output.mp4 78 100 dusk reference
+CF_MODEL=custom.bin CF_DETAIL=1 CF_WINDOW=7 CF_CRF=14 bash core.sh input.mp4 output.mp4 78 100 dusk reference
 ```
 
 Bu modda ayrıntı miktarını üçüncü argüman yerine CF_DETAIL belirler. 0 kübik tabanı, 1 varsayılan tahmini seçer. Üst sınır 3. Aşırı değerler ince çizgilerde titreme, taşlarda pütür ve parlak kenarlarda hale oluşturabilir. Son aşamada hafif kontrast ve doygunluk artışı vardır.
 
 Model, 5×5 parlaklık bölgelerini kenar yönüne ve dokuya göre dokuz sınıfta değerlendirir. Her sınıf için dört çıkış konumuna ait doğrusal filtreleri düzenlileştirilmiş en küçük karelerle öğrenir. Parlaklık farkını yerel aralıkla sınırlar. 1696×960 ara çıktı orantılı biçimde büyütülüp merkezden 1920×1080 boyutuna kırpılır. Kaybolmuş gerçek ayrıntıların geri kazanımı garanti edilmez.
 
-models/detail.bin, kullanıcı referansının üst ve alt satırındaki sol görsellerden yerelde eğitilmiş 900 adet float32 katsayı içerir. Ham görseller ve video pakete dahil değildir. Farklı işlemci bayt sıralamasında modeli yeniden eğitin. Kaynağın ve katsayıların yeniden dağıtım izinlerini yayımdan önce değerlendirin.
+Bu modun modeli pakete dahil değildir, önce kendi modelinizi eğitin. Model 900 adet float32 katsayıdan oluşur ve eğitildiği makinenin işlemci bayt sıralamasını kullanır.
 
-Kendi modelinizi eğitmek için kullanma hakkınız olan temiz, tercihen 640×384 görüntüler verin. Çeşitli kenarlar gereklidir. Çok az örnek içeren bir sınıf olursa eğitim hata verir.
+Eğitim için kullanma hakkınız olan temiz, tercihen 640×384 görüntüler verin. Çeşitli kenarlar gereklidir. Çok az örnek içeren bir sınıf olursa eğitim hata verir.
 
 ```bash
 bash train-reference.sh custom.bin clean1.png clean2.png
 CF_MODEL=custom.bin bash core.sh input.mp4 output.mp4 78 100 dusk reference
 ```
-
-Doğrulama için aynı referansın eğitim dışında bırakılmış orta satırı üç farklı Gauss bulanıklığıyla 320×192 boyutuna indirildi. 640×384 parlaklık kanalında modelin PSNR değerleri 39,90 / 37,98 / 35,12 dB, aynı uygulamanın kübik tabanında 37,00 / 34,75 / 32,98 dB ölçüldü. Bu sentetik testte temizleme ve son renk işlemleri kapalıdır. Gerçek video için yüksek çözünürlüklü bir doğrulama kaynağı yoktur.

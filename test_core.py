@@ -31,6 +31,20 @@ class CoreTests(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in Path(folder).iterdir()),
                              ['bad.bin', 'in.mp4'])
 
+    def test_reference_needs_a_model(self):
+        with tempfile.TemporaryDirectory() as folder:
+            clip = Path(folder) / 'in.mp4'
+            out = Path(folder) / 'out.mp4'
+            subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i',
+                            'testsrc2=size=848x480:rate=10:duration=0.3', str(clip)], check=True)
+            for extra in ({}, {'CF_MODEL': str(Path(folder) / 'missing.bin')}):
+                run = subprocess.run(['bash', CORE, str(clip), str(out), '82', '0', '0', 'reference'],
+                                     env={'PATH': '/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin',
+                                          **extra}, capture_output=True, text=True)
+                self.assertEqual(run.returncode, 2)
+                self.assertIn('CF_MODEL', run.stderr)
+                self.assertFalse(out.exists())
+
     def test_existing_target_is_kept(self):
         with tempfile.TemporaryDirectory() as folder:
             clip = Path(folder) / 'in.mp4'

@@ -34,6 +34,10 @@ if [[ "${6:-}" == reference ]]; then
     echo "reference requires 848x480" >&2
     exit 2
   fi
+  if [[ ! -f "${CF_MODEL:-}" ]]; then
+    echo "reference needs CF_MODEL, a file made by train-reference.sh" >&2
+    exit 2
+  fi
   size=1696x960
   vf='scale=1920:1088:flags=lanczos,crop=1920:1080,eq=contrast=1.055:brightness=0.009:saturation=1.045,setsar=1'
 fi
@@ -58,9 +62,8 @@ if [[ "$size" == 1696x960 ]]; then
 fi
 upscale_stage() {
   if [[ "$size" == 1696x960 ]]; then
-    model="${CF_MODEL:-$(dirname "$0")/models/detail.bin}"
-    [[ $(wc -c < "$model") -eq 3600 ]] || return 3
-    cat "$model" - | "$tmp/ref" apply "$w" "$h" "${CF_DETAIL:-1}" clean
+    [[ $(wc -c < "$CF_MODEL") -eq 3600 ]] || return 3
+    cat "$CF_MODEL" - | "$tmp/ref" apply "$w" "$h" "${CF_DETAIL:-1}" clean
   else
     "$tmp/clarity" "$w" "$h" 1920 1080 "$strength" ${display[@]+"${display[@]}"}
   fi
