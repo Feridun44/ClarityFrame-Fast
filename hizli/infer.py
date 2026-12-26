@@ -13,7 +13,7 @@ from queue import Queue
 import numpy as np
 import torch
 
-from engine import model_input, model_output, probe
+from engine import model_filter, model_input, model_output, probe
 from hizli.akis import akis_bul
 from hizli.model import AkisliAg, HizliAg
 
@@ -64,7 +64,7 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16):
     net, tip = yukle(model, cihaz)
     gecici = cikti.with_name(f".{cikti.stem}.{os.getpid()}.mp4")
     oku = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "error", "-i", str(girdi), "-map", "0:V:0",
-        "-vf", f"scale={w}:{h}:{renk}flags=area+accurate_rnd+full_chroma_int", "-fps_mode", "cfr",
+        "-vf", model_filter(p["width"], p["height"], w, h, renk), "-fps_mode", "cfr",
         "-r", hiz, "-pix_fmt", "rgb24", "-f", "rawvideo", "-"], stdout=subprocess.PIPE)
     kopya = ses and ses["codec_name"] in ("aac", "mp3", "ac3", "opus")
     yaz = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "error", "-n", "-f", "rawvideo", "-pix_fmt", "rgb24",

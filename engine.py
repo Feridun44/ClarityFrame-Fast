@@ -168,6 +168,12 @@ def model_input(width, height):
     return resized(width, height, min(720, max(360, round(short / 2) * 2)))
 
 
+def model_filter(width, height, w, h, color=''):
+    """Önizleme ve dışa aktarmada modelin RGB okuma filtresi."""
+    method = 'bicubic' if min(width, height) < 360 else 'area'
+    return f'scale={w}:{h}:{color}flags={method}+accurate_rnd+full_chroma_int'
+
+
 def model_output(width, height):
     """Size of the finished video: 1080p for sources up to 480p, three times the source above that."""
     size = resized(width, height, 360) if min(width, height) <= 480 else model_input(width, height)
