@@ -23,10 +23,10 @@ Kısa kenarı en fazla 480 piksel olan videoları 1080p boyutuna büyütür. Kay
 
 Projenin kendi modeli `hizli/` klasöründedir ve art arda gelen karelerin bilgisini birleştirir. Sıkıştırmada silinen ayrıntılar birebir geri gelmez. Önizleme son on kareyi işler ve birkaç saniye sürer.
 
-Model dosyası depoda yoktur. Mevcut sürüm indirilen videolarla da eğitildiği için dağıtılmaz. Yayımlanacak sürüm açık lisanslı videolarla yeniden eğitilmelidir. Aşağıdaki değişkenler varsayılan konumları değiştirir.
+Model dosyası henüz depoda yoktur. Varsayılan sürüm yalnızca CC BY ve CC0 lisanslı 20 Wikimedia videosu kullanır: 16'sı eğitimde, 4'ü doğrulamada. Kaynaklar ve sahipleri `docs/egitim-videolari.md` dosyasındadır. Aşağıdaki değişkenler varsayılan konumları değiştirir.
 
 - `CF_FAST_PYTHON`: PyTorch, NumPy ve OpenCV kurulu Python (varsayılan `~/tools/clarity-env/bin/python`)
-- `CF_FAST_MODEL`: model dosyası (varsayılan `veri/model/derin-15000.pt`)
+- `CF_FAST_MODEL`: model dosyası (varsayılan `veri/model/yayin-05000.pt`)
 
 Bu dosyalardan biri yoksa mod arayüzde seçilemez.
 

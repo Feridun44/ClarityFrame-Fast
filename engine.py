@@ -13,7 +13,7 @@ FF = ['ffmpeg', '-nostdin', '-v', 'error', '-protocol_whitelist', 'file',
 # The AI mode runs in its own Python because it needs PyTorch.
 HERE = Path(__file__).resolve().parent
 FAST_PYTHON = Path(os.environ.get('CF_FAST_PYTHON') or Path.home() / 'tools/clarity-env/bin/python')
-FAST_MODEL = Path(os.environ.get('CF_FAST_MODEL') or HERE / 'veri/model/derin-15000.pt').absolute()
+FAST_MODEL = Path(os.environ.get('CF_FAST_MODEL') or HERE / 'veri/model/yayin-05000.pt').absolute()
 FAST_PLATFORM = sys.platform == 'darwin'  # Runs on the Apple GPU.
 FAST_CONTEXT = 9  # Earlier frames the preview feeds the model, which carries detail over time.
 
