@@ -10,7 +10,7 @@ from hizli.harman import harman
 from hizli.losses import UAyirt
 from hizli.model import AkisliAg
 from hizli.train import kaydet
-from hizli.train_doku import _adim, doku_kaybi, egit
+from hizli.train_doku import AGIRLIK_UST, _adim, _agirlik, doku_kaybi, egit
 
 
 def oku(yol):
@@ -62,6 +62,12 @@ class Doku(unittest.TestCase):
             for j, (n, t) in enumerate(((0, 3), (0, 0), (0, 2), (1, 3), (1, 0), (1, 2))):
                 self.assertTrue(torch.equal(kosul[j], lr[n, t]))
                 self.assertTrue(torch.equal(kare[j], beklenen[n, t]))
+
+    def test_agirlik_tavani(self):
+        # Ayırt edici çökünce GAN gradyanı sıfıra iner; ağırlık sınırsız büyümemeli.
+        w = self.a.govde[-1].govde[-1].weight
+        self.assertLess(_agirlik(w.sum(), w.sum() * 100, self.a, 1.).item(), .011)
+        self.assertAlmostEqual(_agirlik(w.sum(), w.sum() * 1e-6, self.a, 1.).item(), AGIRLIK_UST, places=6)
 
     def test_gecersiz_agirlik(self):
         for ad in ("gan", "esleme", "hiz"):

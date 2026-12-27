@@ -21,6 +21,7 @@ G_HIZ, D_HIZ = 3e-5, 1e-4
 BETALAR = (.9, .99)
 ESLEME, GAN, IZGARA = .10, .15, 2.
 EMA = .998
+AGIRLIK_UST = .1  # Ölçülen: sağlıklı ağırlık .02-.05, sınırsızken 15'e çıkıp ayırt ediciyi çökertti.
 
 
 def _denetle(hiz, gan, esleme):
@@ -50,7 +51,7 @@ def _agirlik(taban, gan, net, oran):
     # İnce kol ve ana çıkışın paylaştığı son artık blok.
     w = net.govde[-1].govde[-1].weight
     a, b = (torch.autograd.grad(k, w, retain_graph=True)[0].norm() for k in (taban, gan))
-    return (oran * a / (b + 1e-6)).detach()
+    return (oran * a / (b + 1e-6)).clamp_max(AGIRLIK_UST).detach()
 
 
 def _adim(net, ayirt, opt, d_opt, yigin, sec, ramp, gan_oran=GAN, esleme_oran=ESLEME, kosullu=False):
@@ -109,7 +110,7 @@ def egit(havuzlar, basla, cikti, adim=10000, dur=None, cihaz="mps", kayit=250, a
     liste = [hashlib.sha256(json.dumps(v.yollar).encode()).hexdigest() for v in havuzlar]
     ayar = dict(liste=liste, kare=temiz.kare, boy=temiz.boy, adet=ADET, ornek=ORNEK,
                 isinma=isinma, artis=artis, ayirt_kanal=ayirt_kanal, g=hiz, d=D_HIZ,
-                betalar=BETALAR, esleme=esleme, gan=gan, izgara=IZGARA, ema=EMA,
+                betalar=BETALAR, esleme=esleme, gan=gan, izgara=IZGARA, ema=EMA, agirlik_ust=AGIRLIK_UST,
                 basla=str(Path(basla).resolve()))
     if kosullu:
         ayar["kosullu"] = True
