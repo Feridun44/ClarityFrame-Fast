@@ -84,8 +84,9 @@ class Doku(unittest.TestCase):
                 np.save(klip / f"{ad}.npy", rng.integers(0, 256, (5, boy, boy, 3), dtype=np.uint8))
             np.save(klip / "akis.npy", np.zeros((5, 12, 12, 2), np.float16))
 
-        def calis(ad, dur=None, artis=2, kosullu=False):
-            veri = [Diziler(self.kok / str(i), i, kare=3, boy=8) for i in range(3)]
+        def calis(ad, dur=None, artis=2, kosullu=False, aday=1):
+            veri = [Diziler(self.kok / str(i), i, kare=3, boy=8, aday=aday if i == 0 else 1)
+                    for i in range(3)]
             return egit(veri, self.basla, self.kok / ad, adim=4, dur=dur, cihaz="cpu",
                         isinma=1, artis=artis, ince=2, ayirt_kanal=4, kayit=2, ara=2, kosullu=kosullu)
 
@@ -98,11 +99,17 @@ class Doku(unittest.TestCase):
         self.assertEqual(tam, ilk + calis("iki.pt"))
         a, b = (oku(self.kok / ad) for ad in ("tam.pt", "iki.pt"))
         self.assertNotIn("kosullu", a["ayar"])
+        self.assertNotIn("aday", a["ayar"])
         self.assertEqual(a["rng"], b["rng"])
         for ad in ("model", "ham", "ayirt"):
             for k, v in a[ad].items():
                 self.assertTrue(torch.equal(v, b[ad][k]), k)
         self.assertTrue((self.kok / "iki-00002.pt").is_file())
+
+        calis("dokulu.pt", 2, aday=8)
+        self.assertEqual(oku(self.kok / "dokulu.pt")["ayar"]["aday"], 8)
+        with self.assertRaisesRegex(ValueError, "başka ayar"):
+            calis("dokulu.pt", aday=1)
 
         tam = calis("kosullu.pt", kosullu=True)
         ilk = calis("ara.pt", 2, kosullu=True)

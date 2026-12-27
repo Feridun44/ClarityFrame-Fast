@@ -114,6 +114,8 @@ def egit(havuzlar, basla, cikti, adim=10000, dur=None, cihaz="mps", kayit=250, a
                 basla=str(Path(basla).resolve()))
     if kosullu:
         ayar["kosullu"] = True
+    if temiz.aday > 1:
+        ayar["aday"] = temiz.aday
     no = 0
     if cikti.exists():
         d = torch.load(cikti, map_location="cpu", weights_only=True)
@@ -164,7 +166,10 @@ if __name__ == "__main__":
     p.add_argument("--gan", type=float, default=GAN, help="GAN gradyanının temel kayba oranı")
     p.add_argument("--esleme", type=float, default=ESLEME)
     p.add_argument("--kosullu", action="store_true")
+    p.add_argument("--aday", type=int, default=1)
     a = p.parse_args()
+    if a.aday < 1:
+        p.error("--aday en az 1 olmalı")
     _denetle(a.hiz, a.gan, a.esleme)
-    havuzlar = [Diziler(kok, i) for i, kok in enumerate((a.temiz, a.orta, a.zor), 1)]
+    havuzlar = [Diziler(a.temiz, 1, aday=a.aday), Diziler(a.orta, 2), Diziler(a.zor, 3)]
     egit(havuzlar, a.basla, a.cikti, a.adim, a.dur, hiz=a.hiz, gan=a.gan, esleme=a.esleme, kosullu=a.kosullu)
