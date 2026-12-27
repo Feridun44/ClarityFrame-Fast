@@ -5,6 +5,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import cv2
+import numpy as np
 import torch
 
 from hizli import infer
@@ -62,11 +64,23 @@ class InferTest(unittest.TestCase):
 
     def test_480p_input(self):
         gorulen, gercek = [], infer.buyut
-        with mock.patch.object(infer, "buyut", lambda net, tip, kare, cihaz: (
-                gorulen.append(kare.shape), gercek(net, tip, kare, cihaz))[1]):
+        with mock.patch.object(infer, "buyut", lambda net, tip, kare, cihaz, keskin: (
+                gorulen.append((kare.shape, keskin)), gercek(net, tip, kare, cihaz, keskin))[1]):
             v = self.cevir("480x854", False)[0]
         self.assertEqual((v["width"], v["height"]), (1080, 1920))
-        self.assertEqual(set(gorulen), {(854, 480, 3)})
+        # 1440 satırlık model çıkışı 1080'e iner: sigma 3 yerine 4.
+        self.assertEqual({b for b, _ in gorulen}, {(854, 480, 3)})
+        self.assertAlmostEqual(gorulen[0][1][0], 4, delta=.01)
+
+    def test_keskinlestir(self):
+        """OpenCV bulanığıyla aynı sonucu verir, düz rengi değiştirmez."""
+        a = np.random.default_rng(1).random((40, 50, 3), np.float32)
+        gri = a @ np.float32([.299, .587, .114])
+        fark = gri - cv2.GaussianBlur(gri, (19, 19), 3, borderType=cv2.BORDER_REPLICATE)
+        y = infer.keskinlestir(torch.from_numpy(a).permute(2, 0, 1)[None], 3., .4)
+        np.testing.assert_allclose(y[0].permute(1, 2, 0).numpy(), a + .4 * fark[..., None], atol=1e-5)
+        duz = torch.full((1, 3, 20, 20), .3)
+        torch.testing.assert_close(infer.keskinlestir(duz, 3., .4), duz)
 
     def test_720p_becomes_4k(self):
         v = self.cevir("1280x720", False)[0]

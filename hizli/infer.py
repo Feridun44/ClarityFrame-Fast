@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 import os
 import subprocess
 import threading
@@ -12,6 +13,7 @@ from queue import Queue
 
 import numpy as np
 import torch
+import torch.nn.functional as F
 
 from engine import model_filter, model_input, model_output, probe
 from hizli.akis import akis_bul
@@ -32,9 +34,26 @@ def yukle(yol, cihaz):
     return net.eval().to(cihaz, tip, memory_format=torch.channels_last), tip
 
 
+KESKIN = (3., .4)  # 1080p ve 4K çıkışta sigma ve güç. .6 kayalarda sert duruyor, titreme de artıyor.
+
+
+def keskinlestir(y, sigma, guc):
+    """Parlaklığın bulanıktan farkını üç kanala ekler. y: (1, 3, h, w), 0-1 arası."""
+    r = math.ceil(3 * sigma)
+    t = torch.arange(-r, r + 1, dtype=torch.float32)
+    g = torch.softmax(-.5 * (t / sigma).square(), 0).to(y.device, y.dtype)
+    gri = (y * y.new_tensor([.299, .587, .114]).view(1, 3, 1, 1)).sum(1, keepdim=True)
+    b = F.conv2d(F.pad(gri, (r, r, 0, 0), mode="replicate"), g.view(1, 1, 1, -1))
+    b = F.conv2d(F.pad(b, (0, 0, r, r), mode="replicate"), g.view(1, 1, -1, 1))
+    return y + guc * (gri - b)
+
+
 @torch.inference_mode()
-def buyut(net, tip, kare, cihaz):
-    """Akışlı ağ geçmişi `net.gecmis` içinde tutar: her video için yeniden `yukle`."""
+def buyut(net, tip, kare, cihaz, keskin=None):
+    """Akışlı ağ geçmişi `net.gecmis` içinde tutar: her video için yeniden `yukle`.
+
+    `keskin`: (sigma, güç). Yalnız çıktıyı etkiler, taşınan geçmişe girmez.
+    """
     x = torch.from_numpy(kare).to(cihaz).permute(2, 0, 1)[None].to(tip) / 255
     x = x.contiguous(memory_format=torch.channels_last)
     if isinstance(net, AkisliAg):
@@ -44,6 +63,8 @@ def buyut(net, tip, kare, cihaz):
         net.gecmis = kare, durum
     else:
         y = net(x)
+    if keskin:
+        y = keskinlestir(y.clamp(0, 1), *keskin)
     y = y[0]
     return (y.clamp(0, 1) * 255).round().byte().permute(1, 2, 0).cpu().numpy()
 
@@ -61,6 +82,8 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16):
     w, h = model_input(p["width"], p["height"])
     son = model_output(p["width"], p["height"])
     kucult = "" if son == (3 * w, 3 * h) else f"{son[0]}:{son[1]}:"  # Model her zaman 3 kat büyütür.
+    # Çıkış sonradan küçültülüyorsa sigma da o oranda büyür.
+    keskin = (KESKIN[0] * 3 * h / son[1], KESKIN[1])
     net, tip = yukle(model, cihaz)
     gecici = cikti.with_name(f".{cikti.stem}.{os.getpid()}.mp4")
     oku = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "error", "-i", str(girdi), "-map", "0:V:0",
@@ -99,7 +122,7 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16):
         while (kare := giren.get()) is not None:
             if hatalar:
                 raise hatalar[0]
-            cikan.put(buyut(net, tip, kare, cihaz))
+            cikan.put(buyut(net, tip, kare, cihaz, keskin))
             n += 1
             if n % 10 == 0:  # Uygulama ilerlemeyi bu satırdan okur.
                 print(f"sure={n / float(Fraction(hiz)):.3f}", flush=True)
