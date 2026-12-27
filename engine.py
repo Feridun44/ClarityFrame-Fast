@@ -14,7 +14,7 @@ FF = ['ffmpeg', '-nostdin', '-v', 'error', '-protocol_whitelist', 'file',
 HERE = Path(__file__).resolve().parent
 FAST_PYTHON = Path(os.environ.get('CF_FAST_PYTHON') or Path.home() / 'tools/clarity-env/bin/python')
 FAST_MODEL = Path(os.environ.get('CF_FAST_MODEL') or HERE / 'models/hizli.pt').absolute()
-DETAIL_MODEL = Path(os.environ.get('CF_DETAIL_MODEL') or HERE / 'models/detay4.pt').absolute()
+DETAIL_MODEL = Path(os.environ.get('CF_DETAIL_MODEL') or HERE / 'models/detay5.pt').absolute()
 FAST_PLATFORM = sys.platform == 'darwin'  # Runs on the Apple GPU.
 FAST_CONTEXT = 9  # Earlier frames the preview feeds the model, which carries detail over time.
 

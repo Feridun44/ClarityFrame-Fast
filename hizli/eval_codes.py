@@ -28,9 +28,9 @@ def read(im):
     return subprocess.check_output(cmd,input=buf.tobytes(),stderr=subprocess.DEVNULL).decode().strip()
 
 
-def codes(font):
-    rng = np.random.default_rng(204)
-    for i in range(60):
+def codes(font, seed=204, count=60):
+    rng = np.random.default_rng(seed)
+    for i in range(count):
         word = ''.join(rng.choice(list('ABCDEFGHJKLMNPRSTUVWXYZ'),3)) + str(rng.integers(100,1000))
         f = ImageFont.truetype(str(font),[16,20,24,28,32][i%5])
         frames = []
@@ -41,10 +41,10 @@ def codes(font):
         yield word, _h264(np.stack(frames),'-crf',int(rng.integers(19,33)))
 
 
-def evaluate(font):
-    nets = [yukle(Path(f'models/detay{i}.pt'),'mps') for i in (3,4)]
+def evaluate(font, versions=(3,4), seed=204, count=60):
+    nets = [yukle(Path(f'models/detay{i}.pt'),'mps') for i in versions]
     edits, exact = np.zeros(2,int), np.zeros(2,int)
-    for word, frames in codes(font):
+    for word, frames in codes(font,seed,count):
         result = []
         for i,(net,typ) in enumerate(nets):
             net.gecmis = (None,None)
@@ -55,7 +55,7 @@ def evaluate(font):
             exact[i] += pred == word
             result.append(pred)
         print(word,*result,flush=True)
-    print('edits/360',edits,'exact/60',exact)
+    print(f'edits/{6*count}',edits,f'exact/{count}',exact)
 
 
 if __name__ == '__main__':
