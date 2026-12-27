@@ -34,7 +34,7 @@ def yukle(yol, cihaz):
     return net.eval().to(cihaz, tip, memory_format=torch.channels_last), tip
 
 
-KESKIN = (3., .4)  # 1080p ve 4K çıkışta sigma ve güç. .6 kayalarda sert duruyor, titreme de artıyor.
+SIGMA = 3.  # 1080p ve 4K çıkışta keskinleştirme yarıçapı.
 
 
 def keskinlestir(y, sigma, guc):
@@ -69,7 +69,10 @@ def buyut(net, tip, kare, cihaz, keskin=None):
     return (y.clamp(0, 1) * 255).round().byte().permute(1, 2, 0).cpu().numpy()
 
 
-def calistir(girdi, cikti, model, cihaz="mps", crf=16):
+def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0.):
+    """`keskin` 0-1: görünümü sertleştirir. İndirilen videolarda orijinale benzerliği düşürdüğü için kapalıdır."""
+    if not 0 <= keskin <= 1:
+        raise ValueError("keskin 0 ile 1 arasında olmalı")
     girdi, cikti = Path(girdi), Path(cikti)
     if cikti.exists():
         raise FileExistsError(cikti)
@@ -83,7 +86,7 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16):
     son = model_output(p["width"], p["height"])
     kucult = "" if son == (3 * w, 3 * h) else f"{son[0]}:{son[1]}:"  # Model her zaman 3 kat büyütür.
     # Çıkış sonradan küçültülüyorsa sigma da o oranda büyür.
-    keskin = (KESKIN[0] * 3 * h / son[1], KESKIN[1])
+    keskin = (SIGMA * 3 * h / son[1], keskin) if keskin else None
     net, tip = yukle(model, cihaz)
     gecici = cikti.with_name(f".{cikti.stem}.{os.getpid()}.mp4")
     oku = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "error", "-i", str(girdi), "-map", "0:V:0",
@@ -150,5 +153,6 @@ if __name__ == "__main__":
     a.add_argument("cikti")
     a.add_argument("--model", required=True)
     a.add_argument("--cihaz", default="mps")
+    a.add_argument("--keskin", type=float, default=0., help="0-1, varsayılan 0 (kapalı)")
     a = a.parse_args()
-    calistir(a.girdi, a.cikti, a.model, a.cihaz)
+    calistir(a.girdi, a.cikti, a.model, a.cihaz, keskin=a.keskin)
