@@ -139,6 +139,17 @@ class FastTests(unittest.TestCase):
             self.assertEqual(engine.probe(out)['width'], 1920)
             self.assertEqual(progress, [0.5])
 
+    def test_sharp_look_reaches_the_model(self):
+        with tempfile.TemporaryDirectory() as folder, fake_model(folder):
+            clip, seen = self.clip(folder), []
+            real = engine.run
+            with mock.patch.object(engine, 'run', lambda command, *a, **k: (seen.append(command), real(command, *a, **k))):
+                engine.fast_export(clip, Path(folder) / 'a.mp4', lambda seconds: None)
+                engine.fast_export(clip, Path(folder) / 'b.mp4', lambda seconds: None, True)
+                engine.fast_frame(clip, 0.2, True)
+            self.assertEqual([c[-2:] == ['--keskin', '0.4'] for c in seen], [False, True, True])
+            self.assertNotIn('--keskin', seen[0])
+
     def test_large_source_is_refused(self):
         with tempfile.TemporaryDirectory() as folder, fake_model(folder):
             clip = self.clip(folder, '1920x1080')

@@ -208,14 +208,14 @@ def update_time(line):
     return None
 
 
-def fast_export(path: Path, target: Path, update):
+def fast_export(path: Path, target: Path, update, sharp=False):
     if not fast_size(probe(path)):
         raise ValueError('AI mode unavailable')
     run([str(FAST_PYTHON), '-m', 'hizli.infer', str(Path(path).absolute()), str(Path(target).absolute()),
-         '--model', str(FAST_MODEL)], update, cwd=HERE)
+         '--model', str(FAST_MODEL)] + (['--keskin', '0.4'] if sharp else []), update, cwd=HERE)
 
 
-def fast_frame(path, second):
+def fast_frame(path, second, sharp=False):
     """The AI version of the frame that `frame` shows at the same time."""
     if not math.isfinite(second) or second < 0:
         raise ValueError()
@@ -234,7 +234,7 @@ def fast_frame(path, second):
         subprocess.run(FF + seek + ['-i', str(path), '-map', '0:V:0',
             '-vf', pick + 'settb=1/30,setpts=N,fps=30', '-frames:v', str(last - first + 1),
             '-c:v', 'libx264', '-qp', '0', '-preset', 'ultrafast', str(part)], check=True, timeout=60)
-        fast_export(part, big, lambda seconds: None)
+        fast_export(part, big, lambda seconds: None, sharp)
         return still(['-i', str(big)], "reverse,scale='min(iw,1600)':-2")
 
 
