@@ -104,6 +104,8 @@ PYTHONPATH=. ~/tools/clarity-env/bin/python -m hizli.infer input.mp4 output.mp4 
 
 For **Detail 5**, replace `--model models/hizli.pt` with `--model models/detay5.pt --detay`. Set `CF_DETAIL_MODEL` for custom Detail weights in the app. [Training and sources](docs/detail5.md).
 
+Detail 5 exports can use Core ML on macOS 14+ with MPS and at least 60 frames. Install optional `coremltools==9.0` in the model's Python environment. Missing package or conversion failure falls back to GPU. Uncheck Core ML or pass `--cipsiz` to disable it. Speed depends on hardware.
+
 Add `--keskin 0.4` for the Sharp look. It accepts 0 to 1.
 
 Two variables change the default locations: `CF_FAST_PYTHON` for the Python with PyTorch, `CF_FAST_MODEL` for the model file.

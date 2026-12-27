@@ -155,6 +155,9 @@ class FastTests(unittest.TestCase):
                 self.assertIn('--detay', args)
                 self.assertNotIn('--keskin', args)
                 self.assertIn(str(engine.DETAIL_MODEL), args)
+                self.assertNotIn('--cipsiz', args)
+                engine.fast_export(clip, Path(folder) / 'd.mp4', lambda _: None, 'detail', coreml=False)
+                self.assertEqual(run.call_args.args[0], args + ['--cipsiz'])
                 for baseline in seen:
                     self.assertIn(str(engine.FAST_MODEL), baseline)
                     self.assertNotIn('--detay', baseline)

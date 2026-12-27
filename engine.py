@@ -209,14 +209,14 @@ def update_time(line):
     return None
 
 
-def fast_export(path: Path, target: Path, update, sharp=False):
+def fast_export(path: Path, target: Path, update, sharp=False, *, coreml=True):
     if not fast_size(probe(path)):
         raise ValueError('AI mode unavailable')
     model = DETAIL_MODEL if sharp == 'detail' else FAST_MODEL
     if not model.is_file():
         raise ValueError('Missing model')
     run([str(FAST_PYTHON), '-m', 'hizli.infer', str(Path(path).absolute()), str(Path(target).absolute()),
-         '--model', str(model)] + (['--detay'] if sharp == 'detail' else ['--keskin', '0.4'] if sharp else []), update, cwd=HERE)
+         '--model', str(model)] + (['--detay'] + ([] if coreml else ['--cipsiz']) if sharp == 'detail' else ['--keskin', '0.4'] if sharp else []), update, cwd=HERE)
 
 
 def fast_frame(path, second, sharp=False):

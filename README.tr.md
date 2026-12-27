@@ -104,6 +104,8 @@ PYTHONPATH=. ~/tools/clarity-env/bin/python -m hizli.infer girdi.mp4 cikti.mp4 -
 
 **Detay 5** için komutta `--model models/hizli.pt` yerine `--model models/detay5.pt --detay` kullanın. Uygulamada özel Detay modeli için `CF_DETAIL_MODEL` ayarlanabilir. [Eğitim ve kaynaklar](docs/detail5.md).
 
+Detay 5 dışa aktarımında Core ML kutusu hızlandırmayı açar. macOS 14+ ve MPS üzerinde en az 60 kare için isteğe bağlı `coremltools==9.0` paketini modelin Python ortamına kurun. Paket yoksa veya dönüştürme başarısızsa GPU kullanılır. Komut satırında kapatmak için `--cipsiz` ekleyin. Hız donanıma göre değişir.
+
 Keskin görünüm için `--keskin 0.4` ekleyin. 0 ile 1 arasını kabul eder.
 
 İki değişken varsayılan konumları değiştirir: PyTorch kurulu Python için `CF_FAST_PYTHON`, model dosyası için `CF_FAST_MODEL`.

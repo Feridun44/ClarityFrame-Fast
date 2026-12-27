@@ -79,6 +79,10 @@ class ApiTest(unittest.TestCase):
                         with mock.patch.object(server.engine, name, side_effect=ValueError) as call:
                             self.request(route + query, body, 400)
                         self.assertEqual(call.call_args.args[-1], sharp)
+                        with mock.patch.object(server.engine, name, side_effect=ValueError) as call:
+                            self.request(route + query + '&coreml=0', body, 400)
+                        disabled = body is not None and sharp == 'detail'
+                        self.assertEqual(call.call_args.kwargs, {'coreml': False} if disabled else {})
             with mock.patch.object(server.engine, 'FAST_MODEL', Path(folder) / 'missing.pt'):
                 self.assertIsNone(json.loads(self.request('upload', clip.read_bytes()))['fast'])
                 self.request('export?m=fast', b'', 400)

@@ -11,7 +11,8 @@ function App() {
     [strength, level] = useState(60),
     [scale, resize] = useState(1),
     [mode, pick] = useState("basic"),
-    [look, setLook] = useState(0);
+    [look, setLook] = useState(0),
+    [accelerate, setAccelerate] = useState(true);
   const [time, seek] = useState(0),
     [split, divide] = useState(50),
     [frames, show] = useState([]);
@@ -95,7 +96,11 @@ function App() {
       600,
     );
     try {
-      await post("export?" + options);
+      await post(
+        "export?" +
+          options +
+          (ai && look === 2 && !accelerate ? "&coreml=0" : ""),
+      );
       done(true);
     } catch {
       fail(true);
@@ -285,12 +290,29 @@ function App() {
                 ))}
               </div>
               {look === 2 && (
-                <p className="note">
-                  {t(
-                    "Detay 5 · Yüz, çevre ve yazı modellerini bölgeye göre birleştirir. Yüksek kaliteli çıktı daha fazla yer kaplar.",
-                    "Detail 5 · Blends face, scene and lettering models by region. High-quality output requires more disk space.",
-                  )}
-                </p>
+                <>
+                  <p className="note">
+                    {t(
+                      "Detay 5 · Yüz, çevre ve yazı modellerini bölgeye göre birleştirir. Yüksek kaliteli çıktı daha fazla yer kaplar.",
+                      "Detail 5 · Blends face, scene and lettering models by region. High-quality output requires more disk space.",
+                    )}
+                  </p>
+                  <label className="coreml">
+                    <input
+                      type="checkbox"
+                      checked={accelerate}
+                      disabled={!!busy}
+                      onChange={(e) => {
+                        setAccelerate(e.target.checked);
+                        done(false);
+                      }}
+                    />
+                    {t(
+                      "Dışa aktarırken Core ML kullan (varsa)",
+                      "Use Core ML on export when available",
+                    )}
+                  </label>
+                </>
               )}
               {look === 1 && (
                 <p className="note">

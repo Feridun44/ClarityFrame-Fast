@@ -126,7 +126,10 @@ class Handler(BaseHTTPRequestHandler):
         temp = target.with_name('processing.mp4')
         temp.unlink(missing_ok=True)
         if params.get('m') == ['fast']:
-            engine.fast_export(source, temp, update, sharp)
+            if sharp == 'detail' and params.get('coreml') == ['0']:
+                engine.fast_export(source, temp, update, sharp, coreml=False)
+            else:
+                engine.fast_export(source, temp, update, sharp)
         else:
             engine.export(source, temp, int(params['s'][0]), int(params['x'][0]), update)
         temp.replace(target)
