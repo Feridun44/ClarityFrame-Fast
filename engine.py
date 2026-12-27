@@ -212,7 +212,7 @@ def fast_export(path: Path, target: Path, update, sharp=False):
     if not fast_size(probe(path)):
         raise ValueError('AI mode unavailable')
     run([str(FAST_PYTHON), '-m', 'hizli.infer', str(Path(path).absolute()), str(Path(target).absolute()),
-         '--model', str(FAST_MODEL)] + (['--keskin', '0.4'] if sharp else []), update, cwd=HERE)
+         '--model', str(FAST_MODEL)] + (['--detay'] if sharp == 'detail' else ['--keskin', '0.4'] if sharp else []), update, cwd=HERE)
 
 
 def fast_frame(path, second, sharp=False):

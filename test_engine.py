@@ -149,6 +149,11 @@ class FastTests(unittest.TestCase):
                 engine.fast_frame(clip, 0.2, True)
             self.assertEqual([c[-2:] == ['--keskin', '0.4'] for c in seen], [False, True, True])
             self.assertNotIn('--keskin', seen[0])
+            with mock.patch.object(engine, 'run') as run:
+                engine.fast_export(clip, Path(folder) / 'd.mp4', lambda _: None, 'detail')
+                args = run.call_args.args[0]
+                self.assertIn('--detay', args)
+                self.assertNotIn('--keskin', args)
 
     def test_large_source_is_refused(self):
         with tempfile.TemporaryDirectory() as folder, fake_model(folder):

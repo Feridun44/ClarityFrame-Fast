@@ -52,7 +52,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(404)
         route = url.path.split('/', 2)[2]
         params = parse_qs(url.query)
-        sharp = params.get('k') == ['1']
+        sharp = 'detail' if params.get('k') == ['2'] else params.get('k') == ['1']
         try:
             if self.command == 'GET':
                 if route in ('', 'app.js', 'app.css'):

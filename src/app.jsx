@@ -11,7 +11,7 @@ function App() {
     [strength, level] = useState(60),
     [scale, resize] = useState(1),
     [mode, pick] = useState("basic"),
-    [sharp, sharpen] = useState(false);
+    [look, setLook] = useState(0);
   const [time, seek] = useState(0),
     [split, divide] = useState(50),
     [frames, show] = useState([]);
@@ -24,7 +24,7 @@ function App() {
   const ai = mode === "fast";
   const short = clip?.fast && Math.min(...clip.fast);
   const target = !short ? "1080p / 4K" : short === 2160 ? "4K" : short + "p";
-  const options = ai ? "m=fast&k=" + +sharp : "s=" + strength + "&x=" + scale;
+  const options = ai ? "m=fast&k=" + look : "s=" + strength + "&x=" + scale;
   async function post(route, body) {
     const response = await fetch(route, { method: "POST", body });
     if (!response.ok) throw Error();
@@ -257,24 +257,36 @@ function App() {
             <>
               <small>{t("GÖRÜNÜM", "LOOK")}</small>
               <div className="sizes">
-                {[false, true].map((x) => (
+                {[0, 1, 2].map((x) => (
                   <button
                     key={+x}
-                    className={sharp === x ? "active" : ""}
-                    aria-pressed={sharp === x}
+                    className={look === x ? "active" : ""}
+                    aria-pressed={look === x}
                     disabled={!!busy}
                     onClick={() => {
-                      if (sharp === x) return;
-                      sharpen(x);
+                      if (look === x) return;
+                      setLook(x);
                       show([]);
                       done(false);
                     }}
                   >
-                    {x ? t("Keskin", "Sharp") : t("Doğal", "Natural")}
+                    {x === 2
+                      ? t("Detay", "Detail")
+                      : x
+                        ? t("Keskin", "Sharp")
+                        : t("Doğal", "Natural")}
                   </button>
                 ))}
               </div>
-              {sharp && (
+              {look === 2 && (
+                <p className="note">
+                  {t(
+                    "Kaynakta kalan dokuyu öne çıkarır. Sıkıştırma izleri de belirginleşebilir.",
+                    "Emphasizes surviving texture and may also reveal compression artifacts.",
+                  )}
+                </p>
+              )}
+              {look === 1 && (
                 <p className="note">
                   {t(
                     "Kenarlar daha sert görünür ama sonuç orijinale daha az benzer.",

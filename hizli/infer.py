@@ -69,8 +69,10 @@ def buyut(net, tip, kare, cihaz, keskin=None):
     return (y.clamp(0, 1) * 255).round().byte().permute(1, 2, 0).cpu().numpy()
 
 
-def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0.):
+def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., doku=False):
     """`keskin` 0-1: görünümü sertleştirir. İndirilen videolarda orijinale benzerliği düşürdüğü için kapalıdır."""
+    if doku:
+        from hizli.detay import detay
     if not 0 <= keskin <= 1:
         raise ValueError("keskin 0 ile 1 arasında olmalı")
     girdi, cikti = Path(girdi), Path(cikti)
@@ -125,7 +127,8 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0.):
         while (kare := giren.get()) is not None:
             if hatalar:
                 raise hatalar[0]
-            cikan.put(buyut(net, tip, kare, cihaz, keskin))
+            sonuc = buyut(net, tip, kare, cihaz, keskin)
+            cikan.put(detay(kare, sonuc) if doku else sonuc)
             n += 1
             if n % 10 == 0:  # Uygulama ilerlemeyi bu satırdan okur.
                 print(f"sure={n / float(Fraction(hiz)):.3f}", flush=True)
@@ -153,6 +156,8 @@ if __name__ == "__main__":
     a.add_argument("cikti")
     a.add_argument("--model", required=True)
     a.add_argument("--cihaz", default="mps")
-    a.add_argument("--keskin", type=float, default=0., help="0-1, varsayılan 0 (kapalı)")
+    gorunum = a.add_mutually_exclusive_group()
+    gorunum.add_argument("--detay", action="store_true")
+    gorunum.add_argument("--keskin", type=float, default=0., help="0-1, varsayılan 0 (kapalı)")
     a = a.parse_args()
-    calistir(a.girdi, a.cikti, a.model, a.cihaz, keskin=a.keskin)
+    calistir(a.girdi, a.cikti, a.model, a.cihaz, keskin=a.keskin, doku=a.detay)

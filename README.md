@@ -102,6 +102,8 @@ To upscale from the command line:
 PYTHONPATH=. ~/tools/clarity-env/bin/python -m hizli.infer input.mp4 output.mp4 --model models/hizli.pt
 ```
 
+**Detail** (`--detay`) uses the same model and blends back a limited amount of luminance texture from the input. It can emphasize compression artifacts. Choose one look at a time.
+
 Add `--keskin 0.4` for the Sharp look. It accepts 0 to 1.
 
 Two variables change the default locations: `CF_FAST_PYTHON` for the Python with PyTorch, `CF_FAST_MODEL` for the model file.

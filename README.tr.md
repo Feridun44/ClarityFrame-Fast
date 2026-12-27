@@ -102,6 +102,8 @@ Komut satırından büyütmek için:
 PYTHONPATH=. ~/tools/clarity-env/bin/python -m hizli.infer girdi.mp4 cikti.mp4 --model models/hizli.pt
 ```
 
+**Detay** (`--detay`) aynı modeli kullanır ve kaynaktaki ince dokunun bir kısmını parlaklık kanalına geri ekler. Sıkıştırma izlerini de belirginleştirebilir. Tek seferde bir görünüm seçin.
+
 Keskin görünüm için `--keskin 0.4` ekleyin. 0 ile 1 arasını kabul eder.
 
 İki değişken varsayılan konumları değiştirir: PyTorch kurulu Python için `CF_FAST_PYTHON`, model dosyası için `CF_FAST_MODEL`.

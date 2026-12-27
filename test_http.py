@@ -75,10 +75,10 @@ class ApiTest(unittest.TestCase):
                 self.assertEqual(server.engine.probe(server.target)['width'], 1920)
                 for route, body in (('frame?t=0.2&m=fast', None), ('export?m=fast', b'')):
                     name = 'fast_frame' if body is None else 'fast_export'
-                    for query, sharp in (('', False), ('&k=1', True), ('&k=0', False)):
+                    for query, sharp in (('', False), ('&k=1', True), ('&k=0', False), ('&k=2', 'detail')):
                         with mock.patch.object(server.engine, name, side_effect=ValueError) as call:
                             self.request(route + query, body, 400)
-                        self.assertIs(call.call_args.args[-1], sharp)
+                        self.assertEqual(call.call_args.args[-1], sharp)
             with mock.patch.object(server.engine, 'FAST_MODEL', Path(folder) / 'missing.pt'):
                 self.assertIsNone(json.loads(self.request('upload', clip.read_bytes()))['fast'])
                 self.request('export?m=fast', b'', 400)
