@@ -101,7 +101,7 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., cip=True):
     yaz = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "error", "-n", "-f", "rawvideo", "-pix_fmt", "rgb24",
         "-s", f"{3 * w}x{3 * h}", "-r", hiz, "-i", "-", "-i", str(girdi), "-map", "0:v", "-map", "1:a:0?",
         "-vf", f"scale={kucult}out_color_matrix=bt709:out_range=tv:flags={'area+' if kucult else ''}accurate_rnd+full_chroma_int,"
-               "format=yuv420p",
+               "format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf), "-color_primaries", "bt709",
         "-color_trc", "bt709", "-colorspace", "bt709", "-c:a", "copy" if kopya else "aac",
         "-movflags", "+faststart", str(gecici)], stdin=subprocess.PIPE)
