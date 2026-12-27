@@ -47,7 +47,7 @@ def _agirlik(taban, gan, net, oran):
     return (oran * a / (b + 1e-6)).detach()
 
 
-def _adim(net, ayirt, opt, d_opt, yigin, sec, ramp):
+def _adim(net, ayirt, opt, d_opt, yigin, sec, ramp, gan_oran=GAN, esleme_oran=ESLEME):
     lr, hr, akis = yigin
     opt.zero_grad(set_to_none=True)
     d_opt.zero_grad(set_to_none=True)
@@ -68,8 +68,8 @@ def _adim(net, ayirt, opt, d_opt, yigin, sec, ramp):
         # Gerçek ve üretilmiş karelerde spektral normalizasyon aynı kalsın.
         ayirt.eval().requires_grad_(False)
         esleme, gan = doku_kaybi(ayirt, y, hr, sec)
-        kayip = kayip + ESLEME * esleme
-        agirlik = _agirlik(kayip, gan, net, GAN * ramp)
+        kayip = kayip + esleme_oran * esleme
+        agirlik = _agirlik(kayip, gan, net, gan_oran * ramp)
         kayip = kayip + agirlik * gan
         ayirt.train().requires_grad_(True)
     kayip.backward()
@@ -83,7 +83,7 @@ def _adim(net, ayirt, opt, d_opt, yigin, sec, ramp):
 
 
 def egit(havuzlar, basla, cikti, adim=10000, dur=None, cihaz="mps", kayit=250, ara=500,
-         isinma=500, artis=1000, ince=8, ayirt_kanal=48):
+         isinma=500, artis=1000, ince=8, ayirt_kanal=48, hiz=G_HIZ, gan=GAN, esleme=ESLEME):
     """Havuz sırası temiz, orta, zor. Duraklar aynı toplam adımı kullanır."""
     cikti = Path(cikti)
     if len(havuzlar) != 3 or len({(v.kare, v.boy) for v in havuzlar}) != 1:
@@ -95,13 +95,13 @@ def egit(havuzlar, basla, cikti, adim=10000, dur=None, cihaz="mps", kayit=250, a
     torch.manual_seed(25)
     net = baslat(torch.load(basla, map_location="cpu", weights_only=True), ince).to(cihaz)
     ayirt = UAyirt(ayirt_kanal).to(cihaz)
-    opt = torch.optim.Adam(net.parameters(), lr=G_HIZ, betas=BETALAR)
+    opt = torch.optim.Adam(net.parameters(), lr=hiz, betas=BETALAR)
     d_opt = torch.optim.Adam(ayirt.parameters(), lr=D_HIZ, betas=BETALAR)
     ort = {k: v.clone() for k, v in net.state_dict().items()}
     liste = [hashlib.sha256(json.dumps(v.yollar).encode()).hexdigest() for v in havuzlar]
     ayar = dict(liste=liste, kare=temiz.kare, boy=temiz.boy, adet=ADET, ornek=ORNEK,
-                isinma=isinma, artis=artis, ayirt_kanal=ayirt_kanal, g=G_HIZ, d=D_HIZ,
-                betalar=BETALAR, esleme=ESLEME, gan=GAN, izgara=IZGARA, ema=EMA,
+                isinma=isinma, artis=artis, ayirt_kanal=ayirt_kanal, g=hiz, d=D_HIZ,
+                betalar=BETALAR, esleme=esleme, gan=gan, izgara=IZGARA, ema=EMA,
                 basla=str(Path(basla).resolve()))
     no = 0
     if cikti.exists():
@@ -123,7 +123,7 @@ def egit(havuzlar, basla, cikti, adim=10000, dur=None, cihaz="mps", kayit=250, a
         yigin = tuple(torch.cat(k).to(cihaz) for k in zip(*parcalar))
         sec = temiz.rng.choice(temiz.kare, ORNEK, replace=False).tolist()
         ramp = min(1., max(0., (no + 1 - isinma) / artis))
-        izler.append(_adim(net, ayirt, opt, d_opt, yigin, sec, ramp))
+        izler.append(_adim(net, ayirt, opt, d_opt, yigin, sec, ramp, gan, esleme))
         no += 1
         for k, v in net.state_dict().items():
             ort[k].lerp_(v, 1 - EMA)
@@ -135,7 +135,7 @@ def egit(havuzlar, basla, cikti, adim=10000, dur=None, cihaz="mps", kayit=250, a
             kaydet(cikti.with_name(f"{cikti.stem}-{no:05}.pt"), model=ort, mimari=net.mimari)
         if no % 100 == 0:
             ms = (time.monotonic() - t0) * 1000 / (no - ilk)
-            k, p, t, i, e, g, d_k = izler[-1]
+            k, p, t, i, e, g, d_k = (sum(v) / len(v) for v in zip(*izler[-100:]))
             print(f"{no} kayip={k:.4f} piksel={p:.4f} titreme={t:.4f} izgara={i:.5f} "
                   f"esleme={e:.4f} gan={g:.5f} D={d_k:.3f} {ms:.0f} ms/adim", flush=True)
     return izler
@@ -149,6 +149,9 @@ if __name__ == "__main__":
     p.add_argument("--cikti", type=Path, required=True)
     p.add_argument("--adim", type=int, default=10000)
     p.add_argument("--dur", type=int)
+    p.add_argument("--hiz", type=float, default=G_HIZ)
+    p.add_argument("--gan", type=float, default=GAN, help="GAN gradyanının temel kayba oranı")
+    p.add_argument("--esleme", type=float, default=ESLEME)
     a = p.parse_args()
     havuzlar = [Diziler(kok, i) for i, kok in enumerate((a.temiz, a.orta, a.zor), 1)]
-    egit(havuzlar, a.basla, a.cikti, a.adim, a.dur)
+    egit(havuzlar, a.basla, a.cikti, a.adim, a.dur, hiz=a.hiz, gan=a.gan, esleme=a.esleme)
