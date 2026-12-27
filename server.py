@@ -52,6 +52,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(404)
         route = url.path.split('/', 2)[2]
         params = parse_qs(url.query)
+        sharp = params.get('k') == ['1']
         try:
             if self.command == 'GET':
                 if route in ('', 'app.js', 'app.css'):
@@ -63,7 +64,7 @@ class Handler(BaseHTTPRequestHandler):
                 if route == 'result':
                     return self.reply(target, 'video/mp4')
                 if route == 'frame' and params.get('m') == ['fast']:
-                    return self.reply(self.fast_frame(float(params['t'][0])), 'image/jpeg')
+                    return self.reply(self.fast_frame(float(params['t'][0]), sharp), 'image/jpeg')
                 if route == 'frame':
                     with LOCK:
                         data = engine.frame(source, float(params['t'][0]),
@@ -76,14 +77,14 @@ class Handler(BaseHTTPRequestHandler):
                     if route == 'upload':
                         return self.upload()
                     if route == 'export':
-                        return self.encode(params)
+                        return self.encode(params, sharp)
             self.send_error(404)
         except (ValueError, KeyError, OSError, subprocess.SubprocessError):
             self.reply(False, status=400)
 
     do_POST = do_GET
 
-    def fast_frame(self, second):
+    def fast_frame(self, second, sharp):
         global latest
         with TICKET:
             latest += 1
@@ -92,7 +93,7 @@ class Handler(BaseHTTPRequestHandler):
             # Each preview takes seconds, so skip the ones the user already moved past.
             if mine != latest:
                 raise ValueError()
-            return engine.fast_frame(source, second)
+            return engine.fast_frame(source, second, sharp)
 
     def upload(self):
         remaining = int(self.headers['Content-Length'] or 0)
@@ -113,7 +114,7 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             incoming.unlink(missing_ok=True)
 
-    def encode(self, params):
+    def encode(self, params, sharp):
         global progress
         progress = 0
         duration = engine.probe(source)['duration']
@@ -125,7 +126,7 @@ class Handler(BaseHTTPRequestHandler):
         temp = target.with_name('processing.mp4')
         temp.unlink(missing_ok=True)
         if params.get('m') == ['fast']:
-            engine.fast_export(source, temp, update)
+            engine.fast_export(source, temp, update, sharp)
         else:
             engine.export(source, temp, int(params['s'][0]), int(params['x'][0]), update)
         temp.replace(target)

@@ -80,29 +80,44 @@ class UAyirt(nn.Module):
     Pikselin 3x3 bloktaki yerini de görür: gerçek görüntüde yerin önemi yoktur, ızgaralı görüntüde vardır.
     """
 
-    def __init__(self, kanal=48):
+    def __init__(self, kanal=48, kosullu=False):
         super().__init__()
         def c(a, b, adim=1):
             return nn.Sequential(nn.utils.spectral_norm(nn.Conv2d(a, b, 3, adim, 1, bias=False)),
                                  nn.LeakyReLU(0.2))
         k = kanal
-        self.giris = nn.Sequential(nn.Conv2d(30, k, 3, padding=1), nn.LeakyReLU(0.2))
+        self.kosullu = kosullu
+        if kosullu:
+            t = torch.arange(-4, 5, dtype=torch.float32)
+            g = torch.softmax(-.5 * (t / 1.2).square(), dim=0)
+            self.register_buffer("gauss", torch.outer(g, g).repeat(3, 1, 1, 1))
+        self.giris = nn.Sequential(nn.Conv2d(36 if kosullu else 30, k, 3, padding=1), nn.LeakyReLU(0.2))
         self.in1, self.in2, self.in3 = c(k, 2 * k, 2), c(2 * k, 4 * k, 2), c(4 * k, 4 * k, 2)
         self.cik3, self.cik2, self.cik1 = c(4 * k, 4 * k), c(4 * k, 2 * k), c(2 * k, k)
         self.son = nn.Sequential(c(k, k), nn.Conv2d(k, 1, 3, padding=1))
 
-    def forward(self, x):
+    def forward(self, x, ozellik=False, lr=None):
         def b(v):
             return F.interpolate(v, scale_factor=2, mode="bilinear", align_corners=False)
+        ek = ()
+        if self.kosullu:
+            if (lr is None or lr.ndim != 4 or lr.shape[1] != 3
+                    or x.shape != (len(lr), 3, 3 * lr.shape[2], 3 * lr.shape[3])):
+                raise ValueError("Koşullu ayırt edici için eşleşen 3× LR gerekli")
+            taban = F.interpolate(lr, scale_factor=3, mode="bicubic", align_corners=False)
+            bulan = F.conv2d(F.pad(x, (4, 4, 4, 4), mode="reflect"), self.gauss, groups=3)
+            ek = (taban * 2 - 1, (x - bulan) * 4)
         x = x * 2 - 1
         h, w = x.shape[-2:]
         yer = torch.arange(h, device=x.device)[:, None] % 3 * 3 + torch.arange(w, device=x.device) % 3
-        a = self.giris(torch.cat((x, *(x * (yer == i) for i in range(9))), 1))
+        a = self.giris(torch.cat((x, *(x * (yer == i) for i in range(9)), *ek), 1))
         b1 = self.in1(a)
         b2 = self.in2(b1)
-        y = self.cik3(b(self.in3(b2))) + b2
+        b3 = self.in3(b2)
+        y = self.cik3(b(b3)) + b2
         y = self.cik2(b(y)) + b1
-        return self.son(self.cik1(b(y)) + a)
+        puan = self.son(self.cik1(b(y)) + a)
+        return (puan, (b1, b2, b3)) if ozellik else puan
 
 
 def titreme_kaybi(hata, akis, lr=None):

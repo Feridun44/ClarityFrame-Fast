@@ -10,7 +10,8 @@ function App() {
   const [clip, setClip] = useState(null),
     [strength, level] = useState(60),
     [scale, resize] = useState(1),
-    [mode, pick] = useState("basic");
+    [mode, pick] = useState("basic"),
+    [sharp, sharpen] = useState(false);
   const [time, seek] = useState(0),
     [split, divide] = useState(50),
     [frames, show] = useState([]);
@@ -23,7 +24,7 @@ function App() {
   const ai = mode === "fast";
   const short = clip?.fast && Math.min(...clip.fast);
   const target = !short ? "1080p / 4K" : short === 2160 ? "4K" : short + "p";
-  const options = ai ? "m=fast" : "s=" + strength + "&x=" + scale;
+  const options = ai ? "m=fast&k=" + +sharp : "s=" + strength + "&x=" + scale;
   async function post(route, body) {
     const response = await fetch(route, { method: "POST", body });
     if (!response.ok) throw Error();
@@ -251,6 +252,37 @@ function App() {
                 "Lost detail does not come back exactly. A preview takes seconds; exporting takes much longer than the video itself.",
               )}
             </p>
+          )}
+          {ai && (
+            <>
+              <small>{t("GÖRÜNÜM", "LOOK")}</small>
+              <div className="sizes">
+                {[false, true].map((x) => (
+                  <button
+                    key={+x}
+                    className={sharp === x ? "active" : ""}
+                    aria-pressed={sharp === x}
+                    disabled={!!busy}
+                    onClick={() => {
+                      if (sharp === x) return;
+                      sharpen(x);
+                      show([]);
+                      done(false);
+                    }}
+                  >
+                    {x ? t("Keskin", "Sharp") : t("Doğal", "Natural")}
+                  </button>
+                ))}
+              </div>
+              {sharp && (
+                <p className="note">
+                  {t(
+                    "Kenarlar daha sert görünür ama sonuç orijinale daha az benzer.",
+                    "Edges look harder, but the result is less like the original.",
+                  )}
+                </p>
+              )}
+            </>
           )}
           <label hidden={ai}>
             <div className="row">

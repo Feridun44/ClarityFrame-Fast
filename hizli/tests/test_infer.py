@@ -5,6 +5,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import cv2
+import numpy as np
 import torch
 
 from hizli import infer
@@ -34,10 +36,10 @@ class InferTest(unittest.TestCase):
         cls.model = cls.kok / "m.pt"
         torch.save({"model": HizliAg().state_dict()}, cls.model)
 
-    def cevir(self, boyut, ses=True):
+    def cevir(self, boyut, ses=True, **k):
         a, b = self.kok / f"{boyut}{ses}.mp4", self.kok / f"{boyut}{ses}-o.mp4"
         uret(a, boyut, ses)
-        calistir(a, b, self.model, cihaz="cpu")
+        calistir(a, b, self.model, cihaz="cpu", **k)
         return bilgi(b)
 
     def test_portrait_keeps_audio_and_timing(self):
@@ -62,11 +64,32 @@ class InferTest(unittest.TestCase):
 
     def test_480p_input(self):
         gorulen, gercek = [], infer.buyut
-        with mock.patch.object(infer, "buyut", lambda net, tip, kare, cihaz: (
-                gorulen.append(kare.shape), gercek(net, tip, kare, cihaz))[1]):
-            v = self.cevir("480x854", False)[0]
+        with mock.patch.object(infer, "buyut", lambda net, tip, kare, cihaz, keskin: (
+                gorulen.append((kare.shape, keskin)), gercek(net, tip, kare, cihaz, keskin))[1]):
+            v = self.cevir("480x854", False, keskin=.4)[0]
         self.assertEqual((v["width"], v["height"]), (1080, 1920))
-        self.assertEqual(set(gorulen), {(854, 480, 3)})
+        # 1440 satırlık model çıkışı 1080'e iner: sigma 3 yerine 4.
+        self.assertEqual({b for b, _ in gorulen}, {(854, 480, 3)})
+        self.assertAlmostEqual(gorulen[0][1][0], 4, delta=.01)
+
+    def test_keskinlik_varsayilan_kapali(self):
+        gorulen, gercek = set(), infer.buyut
+        with mock.patch.object(infer, "buyut", lambda *a: (gorulen.add(a[4]), gercek(*a))[1]):
+            self.cevir("320x240", False)
+        self.assertEqual(gorulen, {None})
+        for guc in (-.1, 1.1, float("nan")):
+            with self.assertRaises(ValueError):
+                calistir(self.kok / "yok.mp4", self.kok / "yok-o.mp4", self.model, cihaz="cpu", keskin=guc)
+
+    def test_keskinlestir(self):
+        """OpenCV bulanığıyla aynı sonucu verir, düz rengi değiştirmez."""
+        a = np.random.default_rng(1).random((40, 50, 3), np.float32)
+        gri = a @ np.float32([.299, .587, .114])
+        fark = gri - cv2.GaussianBlur(gri, (19, 19), 3, borderType=cv2.BORDER_REPLICATE)
+        y = infer.keskinlestir(torch.from_numpy(a).permute(2, 0, 1)[None], 3., .4)
+        np.testing.assert_allclose(y[0].permute(1, 2, 0).numpy(), a + .4 * fark[..., None], atol=1e-5)
+        duz = torch.full((1, 3, 20, 20), .3)
+        torch.testing.assert_close(infer.keskinlestir(duz, 3., .4), duz)
 
     def test_720p_becomes_4k(self):
         v = self.cevir("1280x720", False)[0]

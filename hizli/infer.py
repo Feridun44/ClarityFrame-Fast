@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 import os
 import subprocess
 import threading
@@ -12,8 +13,9 @@ from queue import Queue
 
 import numpy as np
 import torch
+import torch.nn.functional as F
 
-from engine import model_input, model_output, probe
+from engine import model_filter, model_input, model_output, probe
 from hizli.akis import akis_bul
 from hizli.model import AkisliAg, HizliAg
 
@@ -32,9 +34,26 @@ def yukle(yol, cihaz):
     return net.eval().to(cihaz, tip, memory_format=torch.channels_last), tip
 
 
+SIGMA = 3.  # 1080p ve 4K çıkışta keskinleştirme yarıçapı.
+
+
+def keskinlestir(y, sigma, guc):
+    """Parlaklığın bulanıktan farkını üç kanala ekler. y: (1, 3, h, w), 0-1 arası."""
+    r = math.ceil(3 * sigma)
+    t = torch.arange(-r, r + 1, dtype=torch.float32)
+    g = torch.softmax(-.5 * (t / sigma).square(), 0).to(y.device, y.dtype)
+    gri = (y * y.new_tensor([.299, .587, .114]).view(1, 3, 1, 1)).sum(1, keepdim=True)
+    b = F.conv2d(F.pad(gri, (r, r, 0, 0), mode="replicate"), g.view(1, 1, 1, -1))
+    b = F.conv2d(F.pad(b, (0, 0, r, r), mode="replicate"), g.view(1, 1, -1, 1))
+    return y + guc * (gri - b)
+
+
 @torch.inference_mode()
-def buyut(net, tip, kare, cihaz):
-    """Akışlı ağ geçmişi `net.gecmis` içinde tutar: her video için yeniden `yukle`."""
+def buyut(net, tip, kare, cihaz, keskin=None):
+    """Akışlı ağ geçmişi `net.gecmis` içinde tutar: her video için yeniden `yukle`.
+
+    `keskin`: (sigma, güç). Yalnız çıktıyı etkiler, taşınan geçmişe girmez.
+    """
     x = torch.from_numpy(kare).to(cihaz).permute(2, 0, 1)[None].to(tip) / 255
     x = x.contiguous(memory_format=torch.channels_last)
     if isinstance(net, AkisliAg):
@@ -44,11 +63,16 @@ def buyut(net, tip, kare, cihaz):
         net.gecmis = kare, durum
     else:
         y = net(x)
+    if keskin:
+        y = keskinlestir(y.clamp(0, 1), *keskin)
     y = y[0]
     return (y.clamp(0, 1) * 255).round().byte().permute(1, 2, 0).cpu().numpy()
 
 
-def calistir(girdi, cikti, model, cihaz="mps", crf=16):
+def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0.):
+    """`keskin` 0-1: görünümü sertleştirir. İndirilen videolarda orijinale benzerliği düşürdüğü için kapalıdır."""
+    if not 0 <= keskin <= 1:
+        raise ValueError("keskin 0 ile 1 arasında olmalı")
     girdi, cikti = Path(girdi), Path(cikti)
     if cikti.exists():
         raise FileExistsError(cikti)
@@ -61,10 +85,12 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16):
     w, h = model_input(p["width"], p["height"])
     son = model_output(p["width"], p["height"])
     kucult = "" if son == (3 * w, 3 * h) else f"{son[0]}:{son[1]}:"  # Model her zaman 3 kat büyütür.
+    # Çıkış sonradan küçültülüyorsa sigma da o oranda büyür.
+    keskin = (SIGMA * 3 * h / son[1], keskin) if keskin else None
     net, tip = yukle(model, cihaz)
     gecici = cikti.with_name(f".{cikti.stem}.{os.getpid()}.mp4")
     oku = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "error", "-i", str(girdi), "-map", "0:V:0",
-        "-vf", f"scale={w}:{h}:{renk}flags=area+accurate_rnd+full_chroma_int", "-fps_mode", "cfr",
+        "-vf", model_filter(p["width"], p["height"], w, h, renk), "-fps_mode", "cfr",
         "-r", hiz, "-pix_fmt", "rgb24", "-f", "rawvideo", "-"], stdout=subprocess.PIPE)
     kopya = ses and ses["codec_name"] in ("aac", "mp3", "ac3", "opus")
     yaz = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "error", "-n", "-f", "rawvideo", "-pix_fmt", "rgb24",
@@ -99,7 +125,7 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16):
         while (kare := giren.get()) is not None:
             if hatalar:
                 raise hatalar[0]
-            cikan.put(buyut(net, tip, kare, cihaz))
+            cikan.put(buyut(net, tip, kare, cihaz, keskin))
             n += 1
             if n % 10 == 0:  # Uygulama ilerlemeyi bu satırdan okur.
                 print(f"sure={n / float(Fraction(hiz)):.3f}", flush=True)
@@ -127,5 +153,6 @@ if __name__ == "__main__":
     a.add_argument("cikti")
     a.add_argument("--model", required=True)
     a.add_argument("--cihaz", default="mps")
+    a.add_argument("--keskin", type=float, default=0., help="0-1, varsayılan 0 (kapalı)")
     a = a.parse_args()
-    calistir(a.girdi, a.cikti, a.model, a.cihaz)
+    calistir(a.girdi, a.cikti, a.model, a.cihaz, keskin=a.keskin)
