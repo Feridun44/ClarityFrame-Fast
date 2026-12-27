@@ -49,6 +49,14 @@ class InferTest(unittest.TestCase):
         self.assertEqual((v["nb_read_frames"], v["avg_frame_rate"]), ("10", "30000/1001"))
         self.assertTrue(any(x["codec_type"] == "audio" for x in s))
 
+    def test_colour_tags(self):
+        """Eksik etikette oynatıcılar rengi farklı gösterebilir."""
+        self.cevir("320x180", False)
+        s = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "V", "-show_entries",
+            "stream=color_range,color_space,color_transfer,color_primaries", "-of", "json",
+            str(self.kok / "320x180False-o.mp4")]))["streams"][0]
+        self.assertEqual(s, dict(color_range="tv", color_space="bt709", color_transfer="bt709", color_primaries="bt709"))
+
     def test_silent_landscape(self):
         s = self.cevir("640x360", False)
         self.assertEqual([(x["width"], x["height"]) for x in s], [(1920, 1080)])
