@@ -52,7 +52,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(404)
         route = url.path.split('/', 2)[2]
         params = parse_qs(url.query)
-        sharp = 'detail' if params.get('k') == ['2'] else params.get('k') == ['1']
+        sharp = params.get('k') == ['1']
+        if params.get('k') == ['2']:
+            sharp = 'detail6' if params.get('v') == ['6'] else 'detail'
         try:
             if self.command == 'GET':
                 if route in ('', 'app.js', 'app.css'):
@@ -110,7 +112,8 @@ class Handler(BaseHTTPRequestHandler):
                     remaining -= len(block)
             info = engine.probe(incoming)
             incoming.replace(source)
-            self.reply(info | dict(fast=engine.fast_size(info), detail=engine.DETAIL_MODEL.is_file()))
+            self.reply(info | dict(fast=engine.fast_size(info), detail=engine.DETAIL_MODEL.is_file(),
+                                   detail6=engine.DETAIL6_MODEL.is_file()))
         finally:
             incoming.unlink(missing_ok=True)
 
@@ -126,7 +129,7 @@ class Handler(BaseHTTPRequestHandler):
         temp = target.with_name('processing.mp4')
         temp.unlink(missing_ok=True)
         if params.get('m') == ['fast']:
-            if sharp == 'detail' and params.get('coreml') == ['0']:
+            if sharp in ('detail', 'detail6') and params.get('coreml') == ['0']:
                 engine.fast_export(source, temp, update, sharp, coreml=False)
             else:
                 engine.fast_export(source, temp, update, sharp)

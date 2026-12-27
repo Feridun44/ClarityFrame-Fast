@@ -28,7 +28,7 @@ def akislar(yol):
 
 def yukle(yol, cihaz):
     d = torch.load(yol, map_location="cpu", weights_only=True)
-    if d.get("version") == 5:
+    if d.get("version") in (5, 6):
         from hizli.detail5 import Detail5
         net = Detail5(**d["mimari"])
     elif d.get("version") == 4:

@@ -62,7 +62,7 @@ Yapay zekâ modu için Apple işlemcili bir Mac gerekir. [Homebrew](https://brew
    python3 server.py
    ```
 
-İki model de depodadır (`models/hizli.pt`, `models/detay5.pt`).
+Depodaki modeller (`models/hizli.pt`, `models/detay5.pt`, `models/detay6.pt`).
 
 ## Kullanım
 
@@ -103,6 +103,8 @@ PYTHONPATH=. ~/tools/clarity-env/bin/python -m hizli.infer girdi.mp4 cikti.mp4 -
 ```
 
 **Detay 5** için komutta `--model models/hizli.pt` yerine `--model models/detay5.pt --detay` kullanın. Uygulamada özel Detay modeli için `CF_DETAIL_MODEL` ayarlanabilir. [Eğitim ve kaynaklar](docs/detail5.md).
+
+**Detay 6** için Yapay zekâ → Detay → Detay 6 seçin. Detay 5 varsayılan kalır. İki sürüm de varsa Core ML kullanır. Komut satırında `--model models/detay6.pt --detay` kullanın. [Eğitim ve sınırlamalar](docs/detail6.md).
 
 Detay 5 dışa aktarımında Core ML kutusu hızlandırmayı açar. macOS 14+ ve MPS üzerinde en az 60 kare için isteğe bağlı `coremltools==9.0` paketini modelin Python ortamına kurun. Paket yoksa veya dönüştürme başarısızsa GPU kullanılır. Komut satırında kapatmak için `--cipsiz` ekleyin. Hız donanıma göre değişir.
 

@@ -16,6 +16,7 @@ FAST_PYTHON = Path(os.environ.get('CF_FAST_PYTHON') or Path.home() / 'tools/clar
 FAST_MODEL = Path(os.environ.get('CF_FAST_MODEL') or HERE / 'models/hizli.pt').absolute()
 DETAIL_MODEL = Path(os.environ.get('CF_DETAIL_MODEL') or HERE / 'models/detay5.pt').absolute()
 FAST_PLATFORM = sys.platform == 'darwin'  # Runs on the Apple GPU.
+DETAIL6_MODEL = HERE / 'models/detay6.pt'
 FAST_CONTEXT = 9  # Earlier frames the preview feeds the model, which carries detail over time.
 
 
@@ -212,11 +213,15 @@ def update_time(line):
 def fast_export(path: Path, target: Path, update, sharp=False, *, coreml=True):
     if not fast_size(probe(path)):
         raise ValueError('AI mode unavailable')
-    model = DETAIL_MODEL if sharp == 'detail' else FAST_MODEL
+    models = {'detail': DETAIL_MODEL, 'detail6': DETAIL6_MODEL}
+    model = models.get(sharp, FAST_MODEL)
+    flags = ['--keskin', '0.4'] if sharp else []
+    if sharp in models:
+        flags = ['--detay'] + ([] if coreml else ['--cipsiz'])
     if not model.is_file():
         raise ValueError('Missing model')
     run([str(FAST_PYTHON), '-m', 'hizli.infer', str(Path(path).absolute()), str(Path(target).absolute()),
-         '--model', str(model)] + (['--detay'] + ([] if coreml else ['--cipsiz']) if sharp == 'detail' else ['--keskin', '0.4'] if sharp else []), update, cwd=HERE)
+         '--model', str(model)] + flags, update, cwd=HERE)
 
 
 def fast_frame(path, second, sharp=False):

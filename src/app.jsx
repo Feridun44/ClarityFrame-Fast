@@ -12,6 +12,7 @@ function App() {
     [scale, resize] = useState(1),
     [mode, pick] = useState("basic"),
     [look, setLook] = useState(0),
+    [joint, setJoint] = useState(false),
     [accelerate, setAccelerate] = useState(true);
   const [time, seek] = useState(0),
     [split, divide] = useState(50),
@@ -25,7 +26,9 @@ function App() {
   const ai = mode === "fast";
   const short = clip?.fast && Math.min(...clip.fast);
   const target = !short ? "1080p / 4K" : short === 2160 ? "4K" : short + "p";
-  const options = ai ? "m=fast&k=" + look : "s=" + strength + "&x=" + scale;
+  const options = ai
+    ? "m=fast&k=" + look + (look === 2 && joint ? "&v=6" : "")
+    : "s=" + strength + "&x=" + scale;
   async function post(route, body) {
     const response = await fetch(route, { method: "POST", body });
     if (!response.ok) throw Error();
@@ -41,6 +44,7 @@ function App() {
       show([]);
       seek(0);
       pick(info.fast ? "fast" : "basic");
+      setJoint(false);
       setLook(info.fast && info.detail ? 2 : 0);
       if (!info.fast) {
         const shortSide = Math.min(info.width, info.height);
@@ -291,11 +295,34 @@ function App() {
               </div>
               {look === 2 && (
                 <>
+                  <div className="sizes">
+                    {[false, true].map((v) => (
+                      <button
+                        key={String(v)}
+                        className={joint === v ? "active" : ""}
+                        aria-pressed={joint === v}
+                        disabled={!!busy || (v && !clip.detail6)}
+                        onClick={() => {
+                          if (joint === v) return;
+                          setJoint(v);
+                          show([]);
+                          done(false);
+                        }}
+                      >
+                        {t("Detay", "Detail")} {v ? 6 : 5}
+                      </button>
+                    ))}
+                  </div>
                   <p className="note">
-                    {t(
-                      "Detay 5 · Yüz, çevre ve yazı modellerini bölgeye göre birleştirir. Yüksek kaliteli çıktı daha fazla yer kaplar.",
-                      "Detail 5 · Blends face, scene and lettering models by region. High-quality output requires more disk space.",
-                    )}
+                    {joint
+                      ? t(
+                          "Yüz, çevre ve yazı modelleri birlikte ince ayarlandı.",
+                          "Face, scene and text models were fine-tuned together.",
+                        )
+                      : t(
+                          "Yüz, çevre ve yazı modelleri ayrı eğitildi.",
+                          "Face, scene and text models were trained separately.",
+                        )}
                   </p>
                   <label className="coreml">
                     <input

@@ -62,7 +62,7 @@ The AI mode needs a Mac with Apple silicon. You also need [Homebrew](https://bre
    python3 server.py
    ```
 
-Both weights are included (`models/hizli.pt`, `models/detay5.pt`).
+Included weights (`models/hizli.pt`, `models/detay5.pt`, `models/detay6.pt`).
 
 ## Use
 
@@ -103,6 +103,8 @@ PYTHONPATH=. ~/tools/clarity-env/bin/python -m hizli.infer input.mp4 output.mp4 
 ```
 
 For **Detail 5**, replace `--model models/hizli.pt` with `--model models/detay5.pt --detay`. Set `CF_DETAIL_MODEL` for custom Detail weights in the app. [Training and sources](docs/detail5.md).
+
+**Detail 6** is available under AI → Detail. Detail 5 remains the default. Both use Core ML when available. For the jointly tuned model use `--model models/detay6.pt --detay`. [Training and limitations](docs/detail6.md).
 
 Detail 5 exports can use Core ML on macOS 14+ with MPS and at least 60 frames. Install optional `coremltools==9.0` in the model's Python environment. Missing package or conversion failure falls back to GPU. Uncheck Core ML or pass `--cipsiz` to disable it. Speed depends on hardware.
 
