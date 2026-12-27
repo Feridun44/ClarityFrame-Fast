@@ -1,10 +1,14 @@
 # Eğitim videoları
 
-`models/hizli.pt` bu videolarla hazırlandı: 16'sı eğitimde, 4'ü doğrulamada kullanıldı. Kaynak Wikimedia Commons. Lisans ve boyut 2026-12-25 tarihinde Commons kayıtlarından okundu. Videolar kısa kliplere bölündü, küçültüldü ve yapay olarak bozuldu. Sahipleri bu projeyi desteklemiş sayılmaz.
+`models/hizli.pt` için Wikimedia Commons’tan 31 video kullanıldı. Model 25 videoyla eğitildi. Kalan 6 video yalnızca doğrulama ve model seçimi için ayrıldı.
+
+Videolar kısa kliplere bölündü. Düşük çözünürlüklü girdiler oluşturmak için görüntüler küçültüldü ve farklı düzeylerde bulanıklık, gürültü veya sıkıştırma uygulandı. Video sahiplerinin bu projeyi desteklediği ima edilmez.
 
 Lisans metinleri: [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
-Toplam 20 video, 3828 MB.
+Toplam 31 video, 5971 MB.
+
+Doğrulama için `v05` (Black Cat walking), `v06` (Crimea Mountains), `v15` (Riacho), `v20` (蒲台島天后廟), `v25` (Samthar plateau) ve `v30` (Riedensee) kullanıldı.
 
 | Video | Boyut | Süre | MB | Lisans | Sahip |
 |---|---|---|---|---|---|
@@ -28,3 +32,14 @@ Toplam 20 video, 3828 MB.
 | [Teleaufnahmen von Schwänen und Stockenten im Knollenteich 20250111 C1100.webm](https://commons.wikimedia.org/wiki/File%3ATeleaufnahmen_von_Schw%C3%A4nen_und_Stockenten_im_Knollenteich_20250111_C1100.webm) | 3840x2160 | 5 sn | 27 | CC BY 4.0 | PantheraLeo1359531 |
 | [Teleaufnahmen von Schwänen und Stockenten im Knollenteich 20250111 C1103.webm](https://commons.wikimedia.org/wiki/File%3ATeleaufnahmen_von_Schw%C3%A4nen_und_Stockenten_im_Knollenteich_20250111_C1103.webm) | 3840x2160 | 14 sn | 149 | CC BY 4.0 | PantheraLeo1359531 |
 | [Teleaufnahmen von Schwänen und Stockenten im Knollenteich 20250111 C1104.webm](https://commons.wikimedia.org/wiki/File%3ATeleaufnahmen_von_Schw%C3%A4nen_und_Stockenten_im_Knollenteich_20250111_C1104.webm) | 3840x2160 | 10 sn | 257 | CC BY 4.0 | PantheraLeo1359531 |
+| [Enten treiben in der Saale, Hof (Saale) 20221012 C0543 OHNE TON.webm](https://commons.wikimedia.org/wiki/File%3AEnten_treiben_in_der_Saale%2C_Hof_%28Saale%29_20221012_C0543_OHNE_TON.webm) | 3840x2160 | 12 sn | 324 | CC BY 4.0 | PantheraLeo1359531 |
+| [Cabaret Petit Paris in Hof im Winter 20221211 C0588.webm](https://commons.wikimedia.org/wiki/File%3ACabaret_Petit_Paris_in_Hof_im_Winter_20221211_C0588.webm) | 3840x2160 | 8 sn | 191 | CC BY 4.0 | PantheraLeo1359531 |
+| [Rapsfeld am Untreusee 20220510 C0268.webm](https://commons.wikimedia.org/wiki/File%3ARapsfeld_am_Untreusee_20220510_C0268.webm) | 3840x2160 | 21 sn | 465 | CC BY 4.0 | PantheraLeo1359531 |
+| [Nature montage around Aberfeldy.webm](https://commons.wikimedia.org/wiki/File%3ANature_montage_around_Aberfeldy.webm) | 3840x2160 | 36 sn | 644 | CC0 | Rose Abrams |
+| [Samthar plateau, Darjeeling 01.webm](https://commons.wikimedia.org/wiki/File%3ASamthar_plateau%2C_Darjeeling_01.webm) | 3840x2160 | 21 sn | 165 | CC BY 3.0 | Indrajit Das |
+| [Naturschutzgebiet Kleiner Wagenberg lub 2025-04-14 mov01 Strenge.webm](https://commons.wikimedia.org/wiki/File%3ANaturschutzgebiet_Kleiner_Wagenberg_lub_2025-04-14_mov01_Strenge.webm) | 3840x2160 | 12 sn | 74 | CC BY 4.0 | Lukas Beck |
+| [Naturschutzgebiet Spittergrund lub 2025-04-15 mov02 Spitterfall.webm](https://commons.wikimedia.org/wiki/File%3ANaturschutzgebiet_Spittergrund_lub_2025-04-15_mov02_Spitterfall.webm) | 3840x2160 | 11 sn | 57 | CC BY 4.0 | Lukas Beck |
+| [Naturschutzgebiet Spittergrund lub 2025-04-15 mov01 Spitterfall.webm](https://commons.wikimedia.org/wiki/File%3ANaturschutzgebiet_Spittergrund_lub_2025-04-15_mov01_Spitterfall.webm) | 2160x3840 | 11 sn | 56 | CC BY 4.0 | Lukas Beck |
+| [Naturschutzgebiet Billudden lub 2025-07-14 mov02.webm](https://commons.wikimedia.org/wiki/File%3ANaturschutzgebiet_Billudden_lub_2025-07-14_mov02.webm) | 3840x2160 | 10 sn | 51 | CC BY 4.0 | Lukas Beck |
+| [Naturschutzgebiet Riedensee lub 2025-02-14 mov01.webm](https://commons.wikimedia.org/wiki/File%3ANaturschutzgebiet_Riedensee_lub_2025-02-14_mov01.webm) | 3840x2160 | 11 sn | 46 | CC BY 4.0 | Lukas Beck |
+| [Naturschutzgebiet Kleiner Wagenberg lub 2025-04-14 mov02 Strenge.webm](https://commons.wikimedia.org/wiki/File%3ANaturschutzgebiet_Kleiner_Wagenberg_lub_2025-04-14_mov02_Strenge.webm) | 2160x3840 | 10 sn | 72 | CC BY 4.0 | Lukas Beck |
