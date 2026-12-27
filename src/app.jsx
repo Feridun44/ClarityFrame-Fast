@@ -287,8 +287,8 @@ function App() {
               {look === 2 && (
                 <p className="note">
                   {t(
-                    "Detay 3 · Portre ve çevre dokularıyla eğitildi. Yüksek kaliteli çıktı daha fazla yer kaplar.",
-                    "Detail 3 · Trained on portraits and natural scenes. High-quality output requires more disk space.",
+                    "Detay 4 · Hareketli yüzler, yazılar ve sembollerle eğitildi. Yüksek kaliteli çıktı daha fazla yer kaplar.",
+                    "Detail 4 · Trained on moving faces, lettering and symbols. High-quality output requires more disk space.",
                   )}
                 </p>
               )}

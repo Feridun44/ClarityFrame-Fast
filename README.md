@@ -62,7 +62,7 @@ The AI mode needs a Mac with Apple silicon. You also need [Homebrew](https://bre
    python3 server.py
    ```
 
-Both weights are included (`models/hizli.pt`, `models/detay3.pt`).
+Both weights are included (`models/hizli.pt`, `models/detay4.pt`).
 
 ## Use
 
@@ -102,7 +102,7 @@ To upscale from the command line:
 PYTHONPATH=. ~/tools/clarity-env/bin/python -m hizli.infer input.mp4 output.mp4 --model models/hizli.pt
 ```
 
-For **Detail 3**, replace `--model models/hizli.pt` with `--model models/detay3.pt --detay`. Set `CF_DETAIL_MODEL` for custom Detail weights in the app. [Training and sources](docs/detail3.md).
+For **Detail 4**, replace `--model models/hizli.pt` with `--model models/detay4.pt --detay`. Set `CF_DETAIL_MODEL` for custom Detail weights in the app. [Training and sources](docs/detail4.md).
 
 Add `--keskin 0.4` for the Sharp look. It accepts 0 to 1.
 

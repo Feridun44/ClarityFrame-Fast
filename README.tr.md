@@ -62,7 +62,7 @@ Yapay zekâ modu için Apple işlemcili bir Mac gerekir. [Homebrew](https://brew
    python3 server.py
    ```
 
-İki model de depodadır (`models/hizli.pt`, `models/detay3.pt`).
+İki model de depodadır (`models/hizli.pt`, `models/detay4.pt`).
 
 ## Kullanım
 
@@ -102,7 +102,7 @@ Komut satırından büyütmek için:
 PYTHONPATH=. ~/tools/clarity-env/bin/python -m hizli.infer girdi.mp4 cikti.mp4 --model models/hizli.pt
 ```
 
-**Detay 3** için komutta `--model models/hizli.pt` yerine `--model models/detay3.pt --detay` kullanın. Uygulamada özel Detay modeli için `CF_DETAIL_MODEL` ayarlanabilir. [Eğitim ve kaynaklar](docs/detail3.md).
+**Detay 4** için komutta `--model models/hizli.pt` yerine `--model models/detay4.pt --detay` kullanın. Uygulamada özel Detay modeli için `CF_DETAIL_MODEL` ayarlanabilir. [Eğitim ve kaynaklar](docs/detail4.md).
 
 Keskin görünüm için `--keskin 0.4` ekleyin. 0 ile 1 arasını kabul eder.
 

@@ -27,7 +27,11 @@ def akislar(yol):
 
 def yukle(yol, cihaz):
     d = torch.load(yol, map_location="cpu", weights_only=True)
-    net = AkisliAg(**d["mimari"]) if "mimari" in d else HizliAg()
+    if d.get("version") == 4:
+        from hizli.detail4 import Detail4
+        net = Detail4(**d["mimari"])
+    else:
+        net = AkisliAg(**d["mimari"]) if "mimari" in d else HizliAg()
     net.load_state_dict(d["model"])
     net.gecmis = (None, None)
     tip = torch.float16 if cihaz == "mps" else torch.float32
