@@ -40,3 +40,17 @@ class DetailTest(unittest.TestCase):
         self.assertEqual(high.shape, (3, 96, 96))
         self.assertEqual(loss(high[None], high[None]).item(), 0)
         self.assertGreater(loss(high[None]*0, high[None]).item(), 0)
+
+    def test_no_visible_grid_on_flat_fields(self):
+        import torch
+        from pathlib import Path
+        from hizli.infer import yukle
+        model = Path(__file__).resolve().parents[2] / 'models/detay.pt'
+        net, _ = yukle(model, 'cpu')
+        flat = torch.linspace(.05, .95, 5)[:, None, None, None].expand(5, 3, 36, 36)
+        state = None
+        with torch.no_grad():
+            for _ in range(5):
+                out, state = net.adim(flat, torch.zeros(5, 2, 36, 36), state)
+            sigma = (255 * out[:, :, 48:60, 48:60]).std((2, 3))
+            self.assertLess(sigma.max().item(), .1)

@@ -40,18 +40,19 @@ def loss(y, hr):
         return residual, F.avg_pool2d(residual.abs(), 7, 3)
     a, b = detail(y)
     c, d = detail(hr)
-    return pixel + .45*F.l1_loss(a, c) + .85*F.l1_loss(b, d)
+    return pixel + .45*F.l1_loss(a, c) + .30*F.l1_loss(b, d)
 
 
-def train(steps=600, device='mps'):
+def train(steps=350, device='mps'):
     torch.manual_seed(47)
     rng = np.random.default_rng(47)
     base = torch.load('models/hizli.pt', map_location='cpu', weights_only=True)
     net = AkisliAg(**base['mimari'])
     net.load_state_dict(base['model'])
-    net.govde.requires_grad_(False)
+    net.requires_grad_(False)
+    net.ince_govde.requires_grad_(True)
     net.to(device)
-    opt = torch.optim.Adam([p for p in net.parameters() if p.requires_grad], lr=4e-5)
+    opt = torch.optim.Adam([p for p in net.parameters() if p.requires_grad], lr=6e-5)
     data = Diziler(['veri/klip/egitim', 'veri/klip-doku/egitim'], 47, 3, 32, aday=3)
     val = Diziler('veri/klip/dogrulama', 49, 3, 32, aday=2)
     valid = [val.yigin(4) for _ in range(8)]

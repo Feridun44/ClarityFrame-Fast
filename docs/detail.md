@@ -1,8 +1,8 @@
 # Detay 2
 
 `python -m hizli.train_detail` komutu yerel eğitim çiftlerini kullanır.
-Temel ağın hareket ve özellik çıkarma katmanları sabit tutulur. Çıkış ve
-ince düzeltme katmanları 600 adım boyunca yeniden eğitilir. Her adımda
+Temel ağın hareket ve özellik çıkarma katmanları sabit tutulur. Büyütme katmanları da sabittir. Yalnızca
+ince düzeltme katmanları 350 adım boyunca yeniden eğitilir. Her adımda
 üçer karelik dört örnek kullanılır. İki adımda bir, bir örnek düşük
 kontrastlı zemin üzerine çizilen sentetik liflerden oluşur. Amaç saç,
 sakal ve cilt benzeri dokulardaki kaybı azaltmaktır. Yüz tanıma veya
@@ -11,8 +11,8 @@ kimlik tahmini yapılmaz. Gerçek yakın plan sakal örnekleri sınırlıdır.
 Eğitimde 16 kaynaktan 495 klip (`veri/klip/egitim`, `veri/klip-doku/egitim`)
 kullanıldı. Dört ayrı kaynaktan 32 sabit örnek doğrulama için ayrıldı.
 Piksel, yüksek frekans ve yerel doku hatalarının ağırlıklı toplamı
-0,068579'dan 0,067539'a indi. 50 adım aralıklarla ölçülen en iyi sonuç
-250. adımda alındı. Bu ölçüm algılanan kalite artışını garanti etmez.
+0,057926'dan 0,057923'e indi. 50 adım aralıklarla ölçülen en iyi sonuç
+50. adımda alındı. Fark çok küçüktür. Bu ölçüm algılanan kalite artışını garanti etmez.
 Detay ve Hızlı çıktı için H.264 CRF 14 kullanılır. Eskisine göre daha
 büyük dosyalar oluşabilir. Doğal ve Keskin temel ağı kullanır.
 
