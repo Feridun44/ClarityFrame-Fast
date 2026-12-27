@@ -56,6 +56,12 @@ Yapay zekâ modu için Apple işlemcili bir Mac gerekir. [Homebrew](https://brew
    ~/tools/clarity-env/bin/pip install torch numpy opencv-python-headless
    ```
 
+   İsteğe bağlı, macOS 14 ve sonrası yüklü Apple Silicon Mac'lerde: bu paketle Core ML modelin büyük kısmını Neural Engine'de çalıştırabilir ve dışa aktarma hızlanır. Paket yoksa bütün işi ekran kartı yapar.
+
+   ```bash
+   ~/tools/clarity-env/bin/pip install coremltools
+   ```
+
 4. Uygulamayı başlatın:
 
    ```bash
