@@ -56,6 +56,12 @@ The AI mode needs a Mac with Apple silicon. You also need [Homebrew](https://bre
    ~/tools/clarity-env/bin/pip install torch numpy opencv-python-headless
    ```
 
+   Optional, on Apple Silicon with macOS 14 or later: this package lets Core ML run most of the model on the Neural Engine, which makes exports faster. Without it, the GPU does all the work.
+
+   ```bash
+   ~/tools/clarity-env/bin/pip install coremltools
+   ```
+
 4. Start the app:
 
    ```bash
