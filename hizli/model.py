@@ -73,11 +73,15 @@ class AkisliAg(nn.Module):
         if durum is None:
             durum = x.new_zeros(len(x), self.kanal, *x.shape[-2:])
         durum = self.govde(torch.cat((x, hizala(durum, akis)), 1))
+        return self.son(x, durum), durum
+
+    def son(self, x, durum):
+        """Karenin durumundan çıktısı. Sonraki kareyi etkilemez."""
         taban = F.interpolate(x, scale_factor=3, mode="bicubic", align_corners=False)
         y = taban + self.cikis(durum)
         if "ince" in self.mimari:
             y = y + self.ince_govde(torch.cat((self.ince_giris(durum), y), 1))
-        return y, durum
+        return y
 
     def forward(self, lr, akis):
         """(n, t, 3, h, w) ve (n, t, 2, h, w) alır, (n, t, 3, 3h, 3w) döndürür."""

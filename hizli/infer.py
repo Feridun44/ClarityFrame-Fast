@@ -18,6 +18,7 @@ import torch.nn.functional as F
 from engine import model_filter, model_input, model_output, probe
 from hizli.akis import akis_bul
 from hizli.model import AkisliAg, HizliAg
+from hizli.motor import akit, kur
 
 
 def akislar(yol):
@@ -48,6 +49,13 @@ def keskinlestir(y, sigma, guc):
     return y + guc * (gri - b)
 
 
+def sekiz_bit(y, keskin=None):
+    """(1, 3, h, w) çıktıyı isteğe bağlı keskinleştirip (h, w, 3) uint8 yapar."""
+    if keskin:
+        y = keskinlestir(y.clamp(0, 1), *keskin)
+    return (y[0].clamp(0, 1) * 255).round().byte().permute(1, 2, 0).contiguous()
+
+
 @torch.inference_mode()
 def buyut(net, tip, kare, cihaz, keskin=None):
     """Akışlı ağ geçmişi `net.gecmis` içinde tutar: her video için yeniden `yukle`.
@@ -63,13 +71,10 @@ def buyut(net, tip, kare, cihaz, keskin=None):
         net.gecmis = kare, durum
     else:
         y = net(x)
-    if keskin:
-        y = keskinlestir(y.clamp(0, 1), *keskin)
-    y = y[0]
-    return (y.clamp(0, 1) * 255).round().byte().permute(1, 2, 0).cpu().numpy()
+    return sekiz_bit(y, keskin).cpu().numpy()
 
 
-def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0.):
+def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., cip=True):
     """`keskin` 0-1: görünümü sertleştirir. İndirilen videolarda orijinale benzerliği düşürdüğü için kapalıdır."""
     if not 0 <= keskin <= 1:
         raise ValueError("keskin 0 ile 1 arasında olmalı")
@@ -109,6 +114,10 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0.):
         finally:
             giren.put(None)
 
+    def kareler():
+        while (k := giren.get()) is not None:
+            yield k
+
     def yazici():
         while (k := cikan.get()) is not None:
             if not hatalar:
@@ -122,10 +131,13 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0.):
         t.start()
     n, t0 = 0, time.time()
     try:
-        while (kare := giren.get()) is not None:
+        motor = kur(net, h, w, p["duration"] * float(Fraction(hiz)), cihaz) if cip else None
+        sonuclar = (akit(net, tip, kareler(), cihaz, keskin, motor) if motor
+                    else (buyut(net, tip, k, cihaz, keskin) for k in kareler()))
+        for sonuc in sonuclar:
             if hatalar:
                 raise hatalar[0]
-            cikan.put(buyut(net, tip, kare, cihaz, keskin))
+            cikan.put(sonuc)
             n += 1
             if n % 10 == 0:  # Uygulama ilerlemeyi bu satırdan okur.
                 print(f"sure={n / float(Fraction(hiz)):.3f}", flush=True)
@@ -154,5 +166,6 @@ if __name__ == "__main__":
     a.add_argument("--model", required=True)
     a.add_argument("--cihaz", default="mps")
     a.add_argument("--keskin", type=float, default=0., help="0-1, varsayılan 0 (kapalı)")
+    a.add_argument("--cipsiz", action="store_true", help="Neural Engine'i kullanma")
     a = a.parse_args()
-    calistir(a.girdi, a.cikti, a.model, a.cihaz, keskin=a.keskin)
+    calistir(a.girdi, a.cikti, a.model, a.cihaz, keskin=a.keskin, cip=not a.cipsiz)
