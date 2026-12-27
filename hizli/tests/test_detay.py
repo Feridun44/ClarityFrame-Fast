@@ -25,8 +25,14 @@ class DetailTest(unittest.TestCase):
         from hizli.model import AkisliAg
         folder = Path(__file__).resolve().parents[2] / 'models'
         base, detail = [torch.load(folder / name, map_location='cpu', weights_only=True)
-                        for name in ('hizli.pt', 'detay.pt')]
+                        for name in ('hizli.pt', 'detay3.pt')]
         self.assertGreater(detail['step'], 0)
+        self.assertEqual(detail['version'], 3)
+        prior = torch.load(folder / 'detay.pt', map_location='cpu', weights_only=True)
+        changed = [name for name, tensor in detail['model'].items()
+                   if not torch.equal(tensor, prior['model'][name])]
+        self.assertTrue(changed)
+        self.assertTrue(all(name.startswith('ince_govde.') for name in changed))
         net = AkisliAg(**detail['mimari'])
         net.load_state_dict(detail['model'])
         self.assertTrue(torch.equal(base['model']['govde.0.weight'], net.govde[0].weight))
@@ -45,7 +51,7 @@ class DetailTest(unittest.TestCase):
         import torch
         from pathlib import Path
         from hizli.infer import yukle
-        model = Path(__file__).resolve().parents[2] / 'models/detay.pt'
+        model = Path(__file__).resolve().parents[2] / 'models/detay3.pt'
         net, _ = yukle(model, 'cpu')
         flat = torch.linspace(.05, .95, 5)[:, None, None, None].expand(5, 3, 36, 36)
         state = None
@@ -54,3 +60,16 @@ class DetailTest(unittest.TestCase):
                 out, state = net.adim(flat, torch.zeros(5, 2, 36, 36), state)
             sigma = (255 * out[:, :, 48:60, 48:60]).std((2, 3))
             self.assertLess(sigma.max().item(), .1)
+
+    def test_portrait_crops(self):
+        import torch
+        from hizli.train_portrait import portrait
+        rng = np.random.default_rng(99)
+        im = np.zeros((576, 576, 3), np.uint8)
+        im[:, :, 2] = 255
+        for region in range(4):
+            x, y = portrait(im, region, rng)
+            self.assertEqual(x.shape, (3, 40, 40))
+            self.assertEqual(y.shape, (3, 120, 120))
+            self.assertTrue(torch.all(x[0] > .97))
+            self.assertTrue(torch.all(y[0] == 1))
