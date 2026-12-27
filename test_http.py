@@ -75,13 +75,13 @@ class ApiTest(unittest.TestCase):
                 self.assertEqual(server.engine.probe(server.target)['width'], 1920)
                 for route, body in (('frame?t=0.2&m=fast', None), ('export?m=fast', b'')):
                     name = 'fast_frame' if body is None else 'fast_export'
-                    for query, sharp in (('', False), ('&k=1', True), ('&k=0', False), ('&k=2', 'detail'), ('&k=2&v=6', 'detail6'), ('&k=1&v=6', True), ('&k=2&v=7', 'detail7'), ('&k=1&v=7', True), ('&k=0&v=7', False)):
+                    for query, sharp in (('', False), ('&k=1', True), ('&k=0', False), ('&k=2', 'detail'), ('&k=2&v=6', 'detail6'), ('&k=1&v=6', True), ('&k=2&v=7', 'detail7'), ('&k=1&v=7', True), ('&k=0&v=7', False), ('&k=2&v=8', 'detail8'), ('&k=2&v=8&uhd=1', 'detail8-4k'), ('&k=1&v=8&uhd=1', True), ('&k=0&v=8&uhd=1', False)):
                         with mock.patch.object(server.engine, name, side_effect=ValueError) as call:
                             self.request(route + query, body, 400)
                         self.assertEqual(call.call_args.args[-1], sharp)
                         with mock.patch.object(server.engine, name, side_effect=ValueError) as call:
                             self.request(route + query + '&coreml=0', body, 400)
-                        disabled = body is not None and sharp in ('detail', 'detail6', 'detail7')
+                        disabled = body is not None and sharp in ('detail', 'detail6', 'detail7', 'detail8', 'detail8-4k')
                         self.assertEqual(call.call_args.kwargs, {'coreml': False} if disabled else {})
             with mock.patch.object(server.engine, 'FAST_MODEL', Path(folder) / 'missing.pt'):
                 self.assertIsNone(json.loads(self.request('upload', clip.read_bytes()))['fast'])

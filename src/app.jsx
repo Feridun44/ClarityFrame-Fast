@@ -13,6 +13,7 @@ function App() {
     [mode, pick] = useState("basic"),
     [look, setLook] = useState(0),
     [version, setVersion] = useState(5),
+    [uhd, setUhd] = useState(false),
     [accelerate, setAccelerate] = useState(true);
   const [time, seek] = useState(0),
     [split, divide] = useState(50),
@@ -25,9 +26,22 @@ function App() {
   const input = useRef(null);
   const ai = mode === "fast";
   const short = clip?.fast && Math.min(...clip.fast);
-  const target = !short ? "1080p / 4K" : short === 2160 ? "4K" : short + "p";
+  const target =
+    look === 2 && version === 8
+      ? uhd
+        ? "4K"
+        : "1080p"
+      : !short
+        ? "1080p / 4K"
+        : short === 2160
+          ? "4K"
+          : short + "p";
   const options = ai
-    ? "m=fast&k=" + look + (look === 2 ? "&v=" + version : "")
+    ? "m=fast&k=" +
+      look +
+      (look === 2
+        ? "&v=" + version + (version === 8 && uhd ? "&uhd=1" : "")
+        : "")
     : "s=" + strength + "&x=" + scale;
   async function post(route, body) {
     const response = await fetch(route, { method: "POST", body });
@@ -45,6 +59,7 @@ function App() {
       seek(0);
       pick(info.fast ? "fast" : "basic");
       setVersion(5);
+      setUhd(false);
       setLook(info.fast && info.detail ? 2 : 0);
       if (!info.fast) {
         const shortSide = Math.min(info.width, info.height);
@@ -295,8 +310,8 @@ function App() {
               </div>
               {look === 2 && (
                 <>
-                  <div className="sizes">
-                    {[5, 6, 7].map((v) => (
+                  <div className="sizes versions">
+                    {[5, 6, 7, 8].map((v) => (
                       <button
                         key={String(v)}
                         className={version === v ? "active" : ""}
@@ -313,21 +328,46 @@ function App() {
                       </button>
                     ))}
                   </div>
+                  {version === 8 && (
+                    <div className="sizes">
+                      {[false, true].map((v) => (
+                        <button
+                          key={String(v)}
+                          aria-pressed={uhd === v}
+                          className={uhd === v ? "active" : ""}
+                          disabled={!!busy}
+                          onClick={() => {
+                            if (v === uhd) return;
+                            setUhd(v);
+                            show([]);
+                            done(false);
+                          }}
+                        >
+                          {v ? "4K" : "1080p"}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <p className="note">
-                    {version === 7
+                    {version === 8
                       ? t(
-                          "Hareketli karelerde doku ve yazı ayrıntılarını korumak için eğitildi.",
-                          "Trained to preserve texture and lettering across moving frames.",
+                          "Kenar ve yazı ayrıntıları için komşu karelerden yararlanır. Küçük karakterler hatalı olabilir.",
+                          "Uses neighboring frames for edges and lettering. Small characters may be inaccurate.",
                         )
-                      : version === 6
+                      : version === 7
                         ? t(
-                            "Yüz, çevre ve yazı modelleri birlikte ince ayarlandı.",
-                            "Face, scene and text models were fine-tuned together.",
+                            "Hareketli karelerde doku ve yazı ayrıntılarını korumak için eğitildi.",
+                            "Trained to preserve texture and lettering across moving frames.",
                           )
-                        : t(
-                            "Yüz, çevre ve yazı modelleri ayrı eğitildi.",
-                            "Face, scene and text models were trained separately.",
-                          )}
+                        : version === 6
+                          ? t(
+                              "Yüz, çevre ve yazı modelleri birlikte ince ayarlandı.",
+                              "Face, scene and text models were fine-tuned together.",
+                            )
+                          : t(
+                              "Yüz, çevre ve yazı modelleri ayrı eğitildi.",
+                              "Face, scene and text models were trained separately.",
+                            )}
                   </p>
                   <label className="coreml">
                     <input
@@ -392,7 +432,10 @@ function App() {
             <span>
               {clip &&
                 (ai
-                  ? clip.fast.join(" × ")
+                  ? (look === 2 && version === 8
+                      ? clip.sizes8[Number(uhd)]
+                      : clip.fast
+                    ).join(" × ")
                   : Math.floor((clip.width * scale) / 2) * 2 +
                     " × " +
                     Math.floor((clip.height * scale) / 2) * 2)}

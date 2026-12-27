@@ -162,6 +162,10 @@ class FastTests(unittest.TestCase):
                 self.assertEqual(run.call_args.args[0], args[:-2] + [str(engine.DETAIL6_MODEL), '--detay'])
                 engine.fast_export(clip, Path(folder) / 'd.mp4', lambda _: None, 'detail7')
                 self.assertEqual(run.call_args.args[0], args[:-2] + [str(engine.DETAIL7_MODEL), '--detay'])
+                for mode in ('detail8', 'detail8-4k'):
+                    engine.fast_export(clip, Path(folder) / 'd.mp4', lambda _: None, mode)
+                    expected = args[:-2] + [str(engine.DETAIL7_MODEL), '--detay', '--detay8', str(engine.DETAIL8_MODEL)]
+                    self.assertEqual(run.call_args.args[0], expected + (['--uhd'] if mode.endswith('4k') else []))
                 for baseline in seen:
                     self.assertIn(str(engine.FAST_MODEL), baseline)
                     self.assertNotIn('--detay', baseline)

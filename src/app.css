@@ -265,3 +265,9 @@ p[role] {
   width: auto;
   margin: 0;
 }
+
+.sizes.versions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 8px 0;
+}

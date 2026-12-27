@@ -15,7 +15,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from engine import model_filter, model_input, model_output, probe
+from engine import model_filter, model_input, model_output, probe, resized
 from hizli.akis import akis_bul
 from hizli.model import AkisliAg, HizliAg
 from hizli.motor import akit, kur
@@ -85,8 +85,10 @@ def buyut(net, tip, kare, cihaz, keskin=None):
     return (y.clamp(0, 1) * 255).round().byte().permute(1, 2, 0).cpu().numpy()
 
 
-def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., doku=False, cip=True):
+def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., doku=False, cip=True, detail8=None, uhd=False):
     """`keskin` 0-1: görünümü sertleştirir. İndirilen videolarda orijinale benzerliği düşürdüğü için kapalıdır."""
+    if (uhd and not detail8) or (detail8 and not doku):
+        raise ValueError("Detay 8 için --detay, 4K için --detay8 gerekli")
     if doku:
         from collections import deque
         from hizli.detay import detay
@@ -105,10 +107,22 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., doku=False, ci
     renk = "" if video.get("color_space", "unknown") != "unknown" else "in_color_matrix=bt709:"
     w, h = model_input(p["width"], p["height"])
     son = model_output(p["width"], p["height"])
-    kucult = "" if son == (3 * w, 3 * h) else f"{son[0]}:{son[1]}:"  # Model her zaman 3 kat büyütür.
+    zoom = 3
+    if detail8:
+        from hizli.detail8 import Detail8, render
+        son = resized(p["width"], p["height"], 2160 if uhd else 1080)
+        if uhd and min(w, h) < 720:
+            zoom = 6
+    kucult = "" if son == (zoom * w, zoom * h) else f"{son[0]}:{son[1]}:"  # Model her zaman 3 kat büyütür.
     # Çıkış sonradan küçültülüyorsa sigma da o oranda büyür.
     keskin = (SIGMA * 3 * h / son[1], keskin) if keskin else None
     net, tip = yukle(model, cihaz)
+    if detail8:
+        if getattr(net, "detail_version", None) != 7:
+            raise ValueError("Detay 8, Detay 7 tabanını gerektirir")
+        extra = Detail8()
+        extra.load_state_dict(torch.load(detail8, map_location="cpu", weights_only=True))
+        extra.eval().to(cihaz, tip)
     gecici = cikti.with_name(f".{cikti.stem}.{os.getpid()}.mp4")
     oku = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "error", "-i", str(girdi), "-map", "0:V:0",
         "-vf", model_filter(p["width"], p["height"], w, h, renk), "-fps_mode", "cfr",
@@ -117,7 +131,7 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., doku=False, ci
     tags = (",setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709"
             if doku and getattr(net, "detail_version", None) == 7 else "")
     yaz = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "error", "-n", "-f", "rawvideo", "-pix_fmt", "rgb24",
-        "-s", f"{3 * w}x{3 * h}", "-r", hiz, "-i", "-", "-i", str(girdi), "-map", "0:v", "-map", "1:a:0?",
+        "-s", f"{zoom * w}x{zoom * h}", "-r", hiz, "-i", "-", "-i", str(girdi), "-map", "0:v", "-map", "1:a:0?",
         "-vf", f"scale={kucult}out_color_matrix=bt709:out_range=tv:flags={'area+' if kucult else ''}accurate_rnd+full_chroma_int,"
                f"format=yuv420p{tags}",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf), "-color_primaries", "bt709",
@@ -154,10 +168,16 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., doku=False, ci
         motor = kur(net, h, w, p["duration"] * float(Fraction(hiz)), cihaz) if doku and cip else None
         sonuclar = (akit(net, tip, kareler(), cihaz, keskin, motor) if motor
                     else (buyut(net, tip, k, cihaz, keskin) for k in kareler()))
+        if detail8:
+            def pairs(results):
+                for raw in results:
+                    source = original.popleft()
+                    yield source, detay(source, raw)
+            sonuclar = render(extra, pairs(sonuclar), cihaz, zoom == 6)
         for sonuc in sonuclar:
             if hatalar:
                 raise hatalar[0]
-            cikan.put(detay(original.popleft(), sonuc) if doku else sonuc)
+            cikan.put(detay(original.popleft(), sonuc) if doku and not detail8 else sonuc)
             n += 1
             if n % 10 == 0:  # Uygulama ilerlemeyi bu satırdan okur.
                 print(f"sure={n / float(Fraction(hiz)):.3f}", flush=True)
@@ -189,5 +209,8 @@ if __name__ == "__main__":
     gorunum.add_argument("--detay", action="store_true")
     gorunum.add_argument("--keskin", type=float, default=0., help="0-1, varsayılan 0 (kapalı)")
     a.add_argument("--cipsiz", action="store_true", help="Neural Engine'i kullanma")
+    a.add_argument("--detay8", type=Path, help="Detay 8 ek ağırlıkları")
+    a.add_argument("--uhd", action="store_true", help="Detay 8 ile 2160p çıktı")
     a = a.parse_args()
-    calistir(a.girdi, a.cikti, a.model, a.cihaz, keskin=a.keskin, doku=a.detay, cip=not a.cipsiz)
+    calistir(a.girdi, a.cikti, a.model, a.cihaz, keskin=a.keskin, doku=a.detay, cip=not a.cipsiz,
+             detail8=a.detay8, uhd=a.uhd)

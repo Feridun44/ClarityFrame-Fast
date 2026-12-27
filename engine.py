@@ -18,6 +18,7 @@ DETAIL_MODEL = Path(os.environ.get('CF_DETAIL_MODEL') or HERE / 'models/detay5.p
 FAST_PLATFORM = sys.platform == 'darwin'  # Runs on the Apple GPU.
 DETAIL6_MODEL = HERE / 'models/detay6.pt'
 DETAIL7_MODEL = HERE / 'models/detay7.pt'
+DETAIL8_MODEL = HERE / 'models/detay8.pt'
 FAST_CONTEXT = 9  # Earlier frames the preview feeds the model, which carries detail over time.
 
 
@@ -214,11 +215,18 @@ def update_time(line):
 def fast_export(path: Path, target: Path, update, sharp=False, *, coreml=True):
     if not fast_size(probe(path)):
         raise ValueError('AI mode unavailable')
-    models = {'detail': DETAIL_MODEL, 'detail6': DETAIL6_MODEL, 'detail7': DETAIL7_MODEL}
+    models = {'detail': DETAIL_MODEL, 'detail6': DETAIL6_MODEL, 'detail7': DETAIL7_MODEL,
+              'detail8': DETAIL7_MODEL, 'detail8-4k': DETAIL7_MODEL}
     model = models.get(sharp, FAST_MODEL)
     flags = ['--keskin', '0.4'] if sharp else []
     if sharp in models:
         flags = ['--detay'] + ([] if coreml else ['--cipsiz'])
+    if sharp in ('detail8', 'detail8-4k'):
+        if not DETAIL8_MODEL.is_file():
+            raise ValueError('Missing Detail 8 weights')
+        flags.extend(['--detay8', str(DETAIL8_MODEL)])
+        if sharp == 'detail8-4k':
+            flags.append('--uhd')
     if not model.is_file():
         raise ValueError('Missing model')
     run([str(FAST_PYTHON), '-m', 'hizli.infer', str(Path(path).absolute()), str(Path(target).absolute()),
@@ -236,15 +244,18 @@ def fast_frame(path, second, sharp=False):
         second = last_frame_time(path)
     last = frame_at(times, second)
     first = max(0, last - FAST_CONTEXT)
+    ahead = int(sharp in ('detail8', 'detail8-4k'))
     seek = ['-ss', f'{max(0, times[first] - 0.001):.6f}'] if timed else []
     pick = '' if timed else f'select=gte(n\\,{first}),'
     with tempfile.TemporaryDirectory() as folder:
         part, big = Path(folder) / 'part.mkv', Path(folder) / 'big.mp4'
         # The model sees the frames one after another, so their real spacing does not matter here.
         subprocess.run(FF + seek + ['-i', str(path), '-map', '0:V:0',
-            '-vf', pick + 'settb=1/30,setpts=N,fps=30', '-frames:v', str(last - first + 1),
+            '-vf', pick + 'settb=1/30,setpts=N,fps=30', '-frames:v', str(last - first + 1 + ahead),
             '-c:v', 'libx264', '-qp', '0', '-preset', 'ultrafast', str(part)], check=True, timeout=60)
         fast_export(part, big, lambda seconds: None, sharp)
+        if ahead:
+            return still(['-i', str(big)], f"select=eq(n\\,{last-first}),scale='min(iw,1600)':-2")
         return still(['-i', str(big)], "reverse,scale='min(iw,1600)':-2")
 
 
