@@ -14,6 +14,7 @@ FF = ['ffmpeg', '-nostdin', '-v', 'error', '-protocol_whitelist', 'file',
 HERE = Path(__file__).resolve().parent
 FAST_PYTHON = Path(os.environ.get('CF_FAST_PYTHON') or Path.home() / 'tools/clarity-env/bin/python')
 FAST_MODEL = Path(os.environ.get('CF_FAST_MODEL') or HERE / 'models/hizli.pt').absolute()
+DETAIL_MODEL = Path(os.environ.get('CF_DETAIL_MODEL') or HERE / 'models/detay.pt').absolute()
 FAST_PLATFORM = sys.platform == 'darwin'  # Runs on the Apple GPU.
 FAST_CONTEXT = 9  # Earlier frames the preview feeds the model, which carries detail over time.
 
@@ -211,8 +212,11 @@ def update_time(line):
 def fast_export(path: Path, target: Path, update, sharp=False):
     if not fast_size(probe(path)):
         raise ValueError('AI mode unavailable')
+    model = DETAIL_MODEL if sharp == 'detail' else FAST_MODEL
+    if not model.is_file():
+        raise ValueError('Missing model')
     run([str(FAST_PYTHON), '-m', 'hizli.infer', str(Path(path).absolute()), str(Path(target).absolute()),
-         '--model', str(FAST_MODEL)] + (['--detay'] if sharp == 'detail' else ['--keskin', '0.4'] if sharp else []), update, cwd=HERE)
+         '--model', str(model)] + (['--detay'] if sharp == 'detail' else ['--keskin', '0.4'] if sharp else []), update, cwd=HERE)
 
 
 def fast_frame(path, second, sharp=False):
@@ -241,6 +245,6 @@ def fast_frame(path, second, sharp=False):
 def export(path: Path, target: Path, strength, scale, update):
     command = FF + ['-i', str(path), '-map', '0:V:0', '-map', '0:a:0?',
         '-vf', filters(strength, scale), '-c:v', 'libx264', '-preset', 'fast',
-        '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k',
+        '-crf', '14', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k',
         '-movflags', '+faststart', '-progress', 'pipe:1', '-n', str(target)]
     run(command, update)

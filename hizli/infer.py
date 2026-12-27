@@ -73,6 +73,7 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., doku=False):
     """`keskin` 0-1: görünümü sertleştirir. İndirilen videolarda orijinale benzerliği düşürdüğü için kapalıdır."""
     if doku:
         from hizli.detay import detay
+        crf = min(crf, 14)
     if not 0 <= keskin <= 1:
         raise ValueError("keskin 0 ile 1 arasında olmalı")
     girdi, cikti = Path(girdi), Path(cikti)

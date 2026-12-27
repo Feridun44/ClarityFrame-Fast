@@ -110,7 +110,7 @@ class Handler(BaseHTTPRequestHandler):
                     remaining -= len(block)
             info = engine.probe(incoming)
             incoming.replace(source)
-            self.reply(info | dict(fast=engine.fast_size(info)))
+            self.reply(info | dict(fast=engine.fast_size(info), detail=engine.DETAIL_MODEL.is_file()))
         finally:
             incoming.unlink(missing_ok=True)
 

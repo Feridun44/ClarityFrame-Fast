@@ -154,6 +154,10 @@ class FastTests(unittest.TestCase):
                 args = run.call_args.args[0]
                 self.assertIn('--detay', args)
                 self.assertNotIn('--keskin', args)
+                self.assertIn(str(engine.DETAIL_MODEL), args)
+                for baseline in seen:
+                    self.assertIn(str(engine.FAST_MODEL), baseline)
+                    self.assertNotIn('--detay', baseline)
 
     def test_large_source_is_refused(self):
         with tempfile.TemporaryDirectory() as folder, fake_model(folder):

@@ -10,7 +10,7 @@ ClarityFrame upscales low quality video to 1080p, and 720p video to 4K, on your 
 
 ## Results
 
-Closeness to the real 1080p video, measured with SSIM on four downloaded 360p videos outside the training and validation sets. Higher is closer, 1.000 is identical. ClarityFrame uses its default **Natural** look here.
+Closeness to the real 1080p video, measured with SSIM on four downloaded 360p videos outside the training and validation sets. Higher is closer, 1.000 is identical. ClarityFrame uses the **Natural** look here.
 
 | Video | ClarityFrame | realesrgan-x4plus | realesr-animevideov3 | Bicubic |
 |---|---|---|---|---|
@@ -62,12 +62,12 @@ The AI mode needs a Mac with Apple silicon. You also need [Homebrew](https://bre
    python3 server.py
    ```
 
-The model is already in the repository (`models/hizli.pt`, 3 MB).
+Both weights are included (`models/hizli.pt`, `models/detay.pt`).
 
 ## Use
 
 1. Drop an MP4, MOV, MKV or AVI file on the page that opens in your browser. The page starts in Turkish and has a language button.
-2. Choose **AI**, then a look: **Natural** (default) stays closest to the original, **Sharp** has harder edges. Drag the line to compare the frame before and after.
+2. Supported uploads select **AI → Detail**. You can switch to **Natural** or **Sharp**. Larger inputs use **Fast** at native size.
 3. Export, then download the MP4. Keep the terminal open until the download ends.
 
 The output size of the AI mode depends on the short side of your video. Times are for an Apple M2.
@@ -102,7 +102,7 @@ To upscale from the command line:
 PYTHONPATH=. ~/tools/clarity-env/bin/python -m hizli.infer input.mp4 output.mp4 --model models/hizli.pt
 ```
 
-**Detail** (`--detay`) uses the same model and blends back a limited amount of luminance texture from the input. It can emphasize compression artifacts. Choose one look at a time.
+For **Detail 2**, replace `--model models/hizli.pt` with `--model models/detay.pt --detay`. Set `CF_DETAIL_MODEL` for custom Detail weights in the app. [Training and sources](docs/detail.md).
 
 Add `--keskin 0.4` for the Sharp look. It accepts 0 to 1.
 

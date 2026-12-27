@@ -10,7 +10,7 @@ ClarityFrame, düşük kaliteli videoyu kendi Mac'inizde 1080p'ye, 720p videoyu 
 
 ## Sonuçlar
 
-Gerçek 1080p videoya benzerlik, eğitim ve doğrulama kümelerinde olmayan, indirilmiş dört 360p videoda SSIM ile ölçüldü. Yüksek olan daha yakındır, 1.000 birebir aynı demektir. ClarityFrame burada varsayılan **Doğal** görünümü kullanır.
+Gerçek 1080p videoya benzerlik, eğitim ve doğrulama kümelerinde olmayan, indirilmiş dört 360p videoda SSIM ile ölçüldü. Yüksek olan daha yakındır, 1.000 birebir aynı demektir. ClarityFrame burada **Doğal** görünümü kullanır.
 
 | Video | ClarityFrame | realesrgan-x4plus | realesr-animevideov3 | Bikübik |
 |---|---|---|---|---|
@@ -62,12 +62,12 @@ Yapay zekâ modu için Apple işlemcili bir Mac gerekir. [Homebrew](https://brew
    python3 server.py
    ```
 
-Model zaten depodadır (`models/hizli.pt`, 3 MB).
+İki model de depodadır (`models/hizli.pt`, `models/detay.pt`).
 
 ## Kullanım
 
 1. Tarayıcıda açılan sayfaya bir MP4, MOV, MKV veya AVI dosyası bırakın.
-2. **Yapay zekâ** modunu, ardından görünümü seçin: **Doğal** (varsayılan) orijinale en yakın kalır, **Keskin** kenarları sertleştirir. Çizgiyi sürükleyerek karenin önceki ve sonraki halini karşılaştırın.
+2. Desteklenen videolarda **Yapay zekâ → Detay** seçilir. **Doğal** veya **Keskin** görünümüne geçebilirsiniz. 720p üzeri videolarda **Hızlı** mod kaynak boyutunu korur.
 3. Dışa aktarın, ardından MP4'ü indirin. İndirme bitene kadar terminali açık tutun.
 
 Yapay zekâ modunun çıktı boyutu, videonuzun kısa kenarına bağlıdır. Süreler Apple M2 içindir.
@@ -102,7 +102,7 @@ Komut satırından büyütmek için:
 PYTHONPATH=. ~/tools/clarity-env/bin/python -m hizli.infer girdi.mp4 cikti.mp4 --model models/hizli.pt
 ```
 
-**Detay** (`--detay`) aynı modeli kullanır ve kaynaktaki ince dokunun bir kısmını parlaklık kanalına geri ekler. Sıkıştırma izlerini de belirginleştirebilir. Tek seferde bir görünüm seçin.
+**Detay 2** için komutta `--model models/hizli.pt` yerine `--model models/detay.pt --detay` kullanın. Uygulamada özel Detay modeli için `CF_DETAIL_MODEL` ayarlanabilir. [Eğitim ve kaynaklar](docs/detail.md).
 
 Keskin görünüm için `--keskin 0.4` ekleyin. 0 ile 1 arasını kabul eder.
 

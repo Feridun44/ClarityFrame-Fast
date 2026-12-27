@@ -18,3 +18,25 @@ class DetailTest(unittest.TestCase):
         self.assertGreater(result.std(), 0)
         self.assertLessEqual(np.abs(result.astype(int) - 128).max(), 14)
         self.assertEqual(result.dtype, np.uint8)
+
+    def test_detail_weights(self):
+        from pathlib import Path
+        import torch
+        from hizli.model import AkisliAg
+        folder = Path(__file__).resolve().parents[2] / 'models'
+        base, detail = [torch.load(folder / name, map_location='cpu', weights_only=True)
+                        for name in ('hizli.pt', 'detay.pt')]
+        self.assertGreater(detail['step'], 0)
+        net = AkisliAg(**detail['mimari'])
+        net.load_state_dict(detail['model'])
+        self.assertTrue(torch.equal(base['model']['govde.0.weight'], net.govde[0].weight))
+        self.assertFalse(torch.equal(base['model']['ince_govde.3.weight'], net.son_katman.weight))
+        self.assertTrue(all(torch.isfinite(p).all() for p in net.parameters()))
+
+    def test_fine_texture_loss(self):
+        from hizli.train_detail import fibers, loss
+        low, high = fibers(np.random.default_rng(1), 32)
+        self.assertEqual(low.shape, (3, 32, 32))
+        self.assertEqual(high.shape, (3, 96, 96))
+        self.assertEqual(loss(high[None], high[None]).item(), 0)
+        self.assertGreater(loss(high[None]*0, high[None]).item(), 0)

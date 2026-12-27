@@ -15,8 +15,8 @@ def detay(kare, sonuc):
     mask = np.clip((contrast - 1) / 4, 0, 1) * (12 / (12 + contrast))
     texture = np.clip(residual, -12, 12) * mask
     size = (y.shape[1], y.shape[0])
-    delta = cv2.resize(texture, size, interpolation=cv2.INTER_CUBIC) * .65
-    band = y - cv2.GaussianBlur(y, (9, 9), 1.65)
-    delta += np.clip(band, -18, 18) * .29 * cv2.resize(mask, size)
+    # The trained reconstruction layers now handle edges. Only compensate
+    # for residual source information that survived the contrast gate.
+    delta = cv2.resize(texture, size, interpolation=cv2.INTER_CUBIC) * .32
     shift = np.rint(delta).astype(np.int16)
     return np.clip(sonuc + shift[:, :, None], 0, 255).astype(np.uint8)

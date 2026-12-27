@@ -39,7 +39,13 @@ function App() {
       const info = await post("upload", file);
       show([]);
       seek(0);
-      if (!info.fast) pick("basic");
+      pick(info.fast ? "fast" : "basic");
+      setLook(info.fast && info.detail ? 2 : 0);
+      if (!info.fast) {
+        const shortSide = Math.min(info.width, info.height);
+        resize(shortSide <= 540 ? 2 : 1);
+        level(shortSide > 720 ? 15 : 35);
+      }
       setClip({ ...info, id: Date.now(), name: file.name });
     } catch {
       fail(true);
@@ -262,7 +268,7 @@ function App() {
                     key={+x}
                     className={look === x ? "active" : ""}
                     aria-pressed={look === x}
-                    disabled={!!busy}
+                    disabled={!!busy || (x === 2 && !clip?.detail)}
                     onClick={() => {
                       if (look === x) return;
                       setLook(x);
@@ -281,8 +287,8 @@ function App() {
               {look === 2 && (
                 <p className="note">
                   {t(
-                    "Kaynakta kalan dokuyu öne çıkarır. Sıkıştırma izleri de belirginleşebilir.",
-                    "Emphasizes surviving texture and may also reveal compression artifacts.",
+                    "Detay 2 · İnce dokular için eğitilmiş model. Yüksek kaliteli çıktı daha fazla yer kaplar.",
+                    "Detail 2 · Tuned for fine texture. High-quality output requires more disk space.",
                   )}
                 </p>
               )}
