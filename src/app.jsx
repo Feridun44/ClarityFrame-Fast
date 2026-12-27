@@ -12,7 +12,7 @@ function App() {
     [scale, resize] = useState(1),
     [mode, pick] = useState("basic"),
     [look, setLook] = useState(0),
-    [joint, setJoint] = useState(false),
+    [version, setVersion] = useState(5),
     [accelerate, setAccelerate] = useState(true);
   const [time, seek] = useState(0),
     [split, divide] = useState(50),
@@ -27,7 +27,7 @@ function App() {
   const short = clip?.fast && Math.min(...clip.fast);
   const target = !short ? "1080p / 4K" : short === 2160 ? "4K" : short + "p";
   const options = ai
-    ? "m=fast&k=" + look + (look === 2 && joint ? "&v=6" : "")
+    ? "m=fast&k=" + look + (look === 2 ? "&v=" + version : "")
     : "s=" + strength + "&x=" + scale;
   async function post(route, body) {
     const response = await fetch(route, { method: "POST", body });
@@ -44,7 +44,7 @@ function App() {
       show([]);
       seek(0);
       pick(info.fast ? "fast" : "basic");
-      setJoint(false);
+      setVersion(5);
       setLook(info.fast && info.detail ? 2 : 0);
       if (!info.fast) {
         const shortSide = Math.min(info.width, info.height);
@@ -296,33 +296,38 @@ function App() {
               {look === 2 && (
                 <>
                   <div className="sizes">
-                    {[false, true].map((v) => (
+                    {[5, 6, 7].map((v) => (
                       <button
                         key={String(v)}
-                        className={joint === v ? "active" : ""}
-                        aria-pressed={joint === v}
-                        disabled={!!busy || (v && !clip.detail6)}
+                        className={version === v ? "active" : ""}
+                        aria-pressed={version === v}
+                        disabled={!!busy || (v > 5 && !clip["detail" + v])}
                         onClick={() => {
-                          if (joint === v) return;
-                          setJoint(v);
+                          if (version === v) return;
+                          setVersion(v);
                           show([]);
                           done(false);
                         }}
                       >
-                        {t("Detay", "Detail")} {v ? 6 : 5}
+                        {t("Detay", "Detail")} {v}
                       </button>
                     ))}
                   </div>
                   <p className="note">
-                    {joint
+                    {version === 7
                       ? t(
-                          "Yüz, çevre ve yazı modelleri birlikte ince ayarlandı.",
-                          "Face, scene and text models were fine-tuned together.",
+                          "Hareketli karelerde doku ve yazı ayrıntılarını korumak için eğitildi.",
+                          "Trained to preserve texture and lettering across moving frames.",
                         )
-                      : t(
-                          "Yüz, çevre ve yazı modelleri ayrı eğitildi.",
-                          "Face, scene and text models were trained separately.",
-                        )}
+                      : version === 6
+                        ? t(
+                            "Yüz, çevre ve yazı modelleri birlikte ince ayarlandı.",
+                            "Face, scene and text models were fine-tuned together.",
+                          )
+                        : t(
+                            "Yüz, çevre ve yazı modelleri ayrı eğitildi.",
+                            "Face, scene and text models were trained separately.",
+                          )}
                   </p>
                   <label className="coreml">
                     <input

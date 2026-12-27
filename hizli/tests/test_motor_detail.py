@@ -7,7 +7,7 @@ from hizli.tests.test_motor import Sahte,kareler
 
 class DetailMotorTests(unittest.TestCase):
     def test_extra_layers_run_even_after_fallback(self):
-        for version in (4,5,6):
+        for version in (4,5,6,7):
             net,tip=infer.yukle(Path(__file__).resolve().parents[2]/f'models/detay{version}.pt','cpu')
             frames=kareler(6)
             ref=np.stack([infer.buyut(net,tip,k,'cpu') for k in frames])

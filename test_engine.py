@@ -160,6 +160,8 @@ class FastTests(unittest.TestCase):
                 self.assertEqual(run.call_args.args[0], args + ['--cipsiz'])
                 engine.fast_export(clip, Path(folder) / 'd.mp4', lambda _: None, 'detail6')
                 self.assertEqual(run.call_args.args[0], args[:-2] + [str(engine.DETAIL6_MODEL), '--detay'])
+                engine.fast_export(clip, Path(folder) / 'd.mp4', lambda _: None, 'detail7')
+                self.assertEqual(run.call_args.args[0], args[:-2] + [str(engine.DETAIL7_MODEL), '--detay'])
                 for baseline in seen:
                     self.assertIn(str(engine.FAST_MODEL), baseline)
                     self.assertNotIn('--detay', baseline)

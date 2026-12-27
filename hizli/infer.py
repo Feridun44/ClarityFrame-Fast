@@ -28,9 +28,10 @@ def akislar(yol):
 
 def yukle(yol, cihaz):
     d = torch.load(yol, map_location="cpu", weights_only=True)
-    if d.get("version") in (5, 6):
+    if d.get("version") in (5, 6, 7):
         from hizli.detail5 import Detail5
         net = Detail5(**d["mimari"])
+        net.detail_version = d["version"]
     elif d.get("version") == 4:
         from hizli.detail4 import Detail4
         net = Detail4(**d["mimari"])
@@ -113,10 +114,12 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., doku=False, ci
         "-vf", model_filter(p["width"], p["height"], w, h, renk), "-fps_mode", "cfr",
         "-r", hiz, "-pix_fmt", "rgb24", "-f", "rawvideo", "-"], stdout=subprocess.PIPE)
     kopya = ses and ses["codec_name"] in ("aac", "mp3", "ac3", "opus")
+    tags = (",setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709"
+            if doku and getattr(net, "detail_version", None) == 7 else "")
     yaz = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "error", "-n", "-f", "rawvideo", "-pix_fmt", "rgb24",
         "-s", f"{3 * w}x{3 * h}", "-r", hiz, "-i", "-", "-i", str(girdi), "-map", "0:v", "-map", "1:a:0?",
         "-vf", f"scale={kucult}out_color_matrix=bt709:out_range=tv:flags={'area+' if kucult else ''}accurate_rnd+full_chroma_int,"
-               "format=yuv420p",
+               f"format=yuv420p{tags}",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf), "-color_primaries", "bt709",
         "-color_trc", "bt709", "-colorspace", "bt709", "-c:a", "copy" if kopya else "aac",
         "-movflags", "+faststart", str(gecici)], stdin=subprocess.PIPE)

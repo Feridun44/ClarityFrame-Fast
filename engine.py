@@ -17,6 +17,7 @@ FAST_MODEL = Path(os.environ.get('CF_FAST_MODEL') or HERE / 'models/hizli.pt').a
 DETAIL_MODEL = Path(os.environ.get('CF_DETAIL_MODEL') or HERE / 'models/detay5.pt').absolute()
 FAST_PLATFORM = sys.platform == 'darwin'  # Runs on the Apple GPU.
 DETAIL6_MODEL = HERE / 'models/detay6.pt'
+DETAIL7_MODEL = HERE / 'models/detay7.pt'
 FAST_CONTEXT = 9  # Earlier frames the preview feeds the model, which carries detail over time.
 
 
@@ -213,7 +214,7 @@ def update_time(line):
 def fast_export(path: Path, target: Path, update, sharp=False, *, coreml=True):
     if not fast_size(probe(path)):
         raise ValueError('AI mode unavailable')
-    models = {'detail': DETAIL_MODEL, 'detail6': DETAIL6_MODEL}
+    models = {'detail': DETAIL_MODEL, 'detail6': DETAIL6_MODEL, 'detail7': DETAIL7_MODEL}
     model = models.get(sharp, FAST_MODEL)
     flags = ['--keskin', '0.4'] if sharp else []
     if sharp in models:
