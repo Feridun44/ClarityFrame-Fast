@@ -80,6 +80,40 @@ class KayipTest(unittest.TestCase):
     def test_discriminator_scores_each_pixel(self):
         self.assertEqual(UAyirt(8)(torch.rand(2, 3, 48, 48)).shape, (2, 1, 48, 48))
 
+    def test_varsayilan_ayirt_eski_ciktiyi_verir(self):
+        d = UAyirt(4).eval()
+        self.assertNotIn("gauss", d.state_dict())
+        x = torch.rand(2, 3, 24, 24)
+        z = x * 2 - 1
+        i = torch.arange(24) % 3
+        yer = i[:, None] * 3 + i
+        a = d.giris(torch.cat((z, *(z * (yer == j) for j in range(9))), 1))
+
+        def buyut(v):
+            return torch.nn.functional.interpolate(v, scale_factor=2, mode="bilinear", align_corners=False)
+
+        b1 = d.in1(a)
+        b2 = d.in2(b1)
+        y = d.cik3(buyut(d.in3(b2))) + b2
+        y = d.cik2(buyut(y)) + b1
+        eski = d.son(d.cik1(buyut(y)) + a)
+        self.assertTrue(torch.equal(d(x), eski))
+
+    def test_kosul_ve_gradyan(self):
+        d = UAyirt(4, kosullu=True)
+        x = torch.rand(2, 3, 24, 24, requires_grad=True)
+        lr = torch.rand(2, 3, 8, 8)
+        with self.assertRaises(ValueError):
+            d(x)
+        with self.assertRaises(ValueError):
+            d(x, lr=lr[:1])
+        d(x.detach(), lr=lr)  # Spektral normalizasyonu başlat.
+        puan = d.eval()(x, lr=lr)
+        self.assertEqual(puan.shape, (2, 1, 24, 24))
+        self.assertFalse(torch.equal(puan, d(x, lr=lr.flip(0))))
+        puan.mean().backward()
+        self.assertGreater(x.grad.abs().sum().item(), 0)
+
     def test_discriminator_knows_the_place_in_the_3x3_block(self):
         torch.manual_seed(0)
         ayirt, x = UAyirt(8).eval(), torch.rand(1, 3, 240, 240)

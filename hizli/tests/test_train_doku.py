@@ -10,7 +10,7 @@ from hizli.harman import harman
 from hizli.losses import UAyirt
 from hizli.model import AkisliAg
 from hizli.train import kaydet
-from hizli.train_doku import doku_kaybi, egit
+from hizli.train_doku import _adim, doku_kaybi, egit
 
 
 def oku(yol):
@@ -41,6 +41,34 @@ class Doku(unittest.TestCase):
             self.assertGreater(g[:2].abs().sum().item(), 0)
             self.assertEqual(g[2:].count_nonzero().item(), 0)
 
+    def test_kosul_kare_sirasi(self):
+        d = UAyirt(4, kosullu=True)
+        lr = torch.rand(4, 4, 3, 8, 8)
+        hr = torch.rand(4, 4, 3, 24, 24)
+        akis = torch.zeros(4, 4, 2, 8, 8)
+        with torch.no_grad():
+            y = self.a(lr, akis)
+        gorulen = []
+
+        def izle(modul, args, kwargs):
+            gorulen.append((args[0].detach(), kwargs["lr"]))
+
+        d.register_forward_pre_hook(izle, with_kwargs=True)
+        _adim(self.a, d, torch.optim.Adam(self.a.parameters()), torch.optim.Adam(d.parameters()),
+              (lr, hr, akis), [3, 0, 2], 1., kosullu=True)
+        self.assertEqual(len(gorulen), 4)
+        for (kare, kosul), beklenen in zip(gorulen, (hr, y, hr, y)):
+            self.assertEqual(kosul.shape, (6, 3, 8, 8))
+            for j, (n, t) in enumerate(((0, 3), (0, 0), (0, 2), (1, 3), (1, 0), (1, 2))):
+                self.assertTrue(torch.equal(kosul[j], lr[n, t]))
+                self.assertTrue(torch.equal(kare[j], beklenen[n, t]))
+
+    def test_gecersiz_agirlik(self):
+        for ad in ("gan", "esleme", "hiz"):
+            for deger in (-1., float("nan"), float("inf")):
+                with self.assertRaisesRegex(ValueError, "--" + ad):
+                    egit([], self.basla, self.kok / "yok.pt", **{ad: deger})
+
     def test_devam(self):
         rng = np.random.default_rng(19)
         for i in range(3):
@@ -50,10 +78,10 @@ class Doku(unittest.TestCase):
                 np.save(klip / f"{ad}.npy", rng.integers(0, 256, (5, boy, boy, 3), dtype=np.uint8))
             np.save(klip / "akis.npy", np.zeros((5, 12, 12, 2), np.float16))
 
-        def calis(ad, dur=None, artis=2):
+        def calis(ad, dur=None, artis=2, kosullu=False):
             veri = [Diziler(self.kok / str(i), i, kare=3, boy=8) for i in range(3)]
             return egit(veri, self.basla, self.kok / ad, adim=4, dur=dur, cihaz="cpu",
-                        isinma=1, artis=artis, ince=2, ayirt_kanal=4, kayit=2, ara=2)
+                        isinma=1, artis=artis, ince=2, ayirt_kanal=4, kayit=2, ara=2, kosullu=kosullu)
 
         tam = calis("tam.pt")
         self.assertEqual(tam[0][5], 0)
@@ -63,11 +91,21 @@ class Doku(unittest.TestCase):
             calis("iki.pt", artis=3)
         self.assertEqual(tam, ilk + calis("iki.pt"))
         a, b = (oku(self.kok / ad) for ad in ("tam.pt", "iki.pt"))
+        self.assertNotIn("kosullu", a["ayar"])
         self.assertEqual(a["rng"], b["rng"])
         for ad in ("model", "ham", "ayirt"):
             for k, v in a[ad].items():
                 self.assertTrue(torch.equal(v, b[ad][k]), k)
         self.assertTrue((self.kok / "iki-00002.pt").is_file())
+
+        tam = calis("kosullu.pt", kosullu=True)
+        ilk = calis("ara.pt", 2, kosullu=True)
+        self.assertTrue(oku(self.kok / "ara.pt")["ayar"]["kosullu"])
+        with self.assertRaisesRegex(ValueError, "başka ayar"):
+            calis("ara.pt")
+        with self.assertRaisesRegex(ValueError, "başka ayar"):
+            calis("iki.pt", kosullu=True)
+        self.assertEqual(tam, ilk + calis("ara.pt", kosullu=True))
 
     @torch.no_grad()
     def test_harman_uclari(self):
