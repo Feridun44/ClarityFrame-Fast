@@ -208,11 +208,12 @@ def update_time(line):
     return None
 
 
-def fast_export(path: Path, target: Path, update, sharp=False):
+def fast_export(path: Path, target: Path, update, sharp=False, *, preview=False):
     if not fast_size(probe(path)):
         raise ValueError('AI mode unavailable')
     run([str(FAST_PYTHON), '-m', 'hizli.infer', str(Path(path).absolute()), str(Path(target).absolute()),
-         '--model', str(FAST_MODEL)] + (['--keskin', '0.4'] if sharp else []), update, cwd=HERE)
+         '--model', str(FAST_MODEL)] + (['--onizleme'] if preview else [])
+        + (['--keskin', '0.4'] if sharp else []), update, cwd=HERE)
 
 
 def fast_frame(path, second, sharp=False):
@@ -234,8 +235,8 @@ def fast_frame(path, second, sharp=False):
         subprocess.run(FF + seek + ['-i', str(path), '-map', '0:V:0',
             '-vf', pick + 'settb=1/30,setpts=N,fps=30', '-frames:v', str(last - first + 1),
             '-c:v', 'libx264', '-qp', '0', '-preset', 'ultrafast', str(part)], check=True, timeout=60)
-        fast_export(part, big, lambda seconds: None, sharp)
-        return still(['-i', str(big)], "reverse,scale='min(iw,1600)':-2")
+        fast_export(part, big, lambda seconds: None, sharp, preview=True)
+        return still(['-i', str(big)], "scale='min(iw,1600)':-2")
 
 
 def export(path: Path, target: Path, strength, scale, update):
