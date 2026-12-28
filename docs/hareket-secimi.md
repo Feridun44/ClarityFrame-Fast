@@ -46,3 +46,17 @@ python -m hizli.evaluate_exposure --clip balık-1080p.mp4 3 --clip sabah-1080p.m
 python -m hizli.maximum kaynak.mp4 entegre.mp4 1080
 python -m hizli.peak --motion kaynak.mp4 aday.mp4
 ```
+
+## DSTNet+ yeniden eğitimi ve son kontrol
+
+Claude'un yerel eğitiminde 1.153 örnekle 2.000 adım tamamlandı. Doğrulama kümesinin bulanık yarısında PSNR 23,654 dB'den 25,221 dB'ye yükseldi. Tam doğrulama kümesinde giriş 31,155 dB, model 30,744 dB aldı. Sayısal sorun nedeniyle atlanan eğitim adımı olmadı.
+
+Son ağırlıkları yarım kontrastlı parlaklık kanalında bölgesel modelden önce çalıştırdık. Bu testlerde geçersiz sayıya rastlanmadı. İlk renkli giriş denemesindeki kararsızlığın giderildiği doğrulanmadı. Altı küçük çekimde 128 × 128 karelerin kenarlarını yansıtarak girdiyi 320 × 320 boyutuna tamamladık ve işlem sonrası kırptık.
+
+| Test | Bölgesel SSIM | DSTNet+ ile SSIM | Bölgesel titreşim | DSTNet+ ile titreşim |
+|---|---:|---:|---:|---:|
+| Dört hareket klibi | 0,65791 | 0,65982 | 0,29471 | 0,27740 |
+| Altı çekim | 0,77222 | 0,75993 | 0,28161 | 0,25042 |
+| Aynı altı çekim, sürekli bulanıklık | 0,57543 | 0,59473 | 0,21966 | 0,20189 |
+
+Dört hareket klibinde hata titreşimi 4,030'dan 4,076'ya çıktı. Kullanıcı videosunun 24 karelik bina kırpımında 15 geçerli kare çiftinde titreşim 0,44428'den 0,46941'e yükseldi. Bu nedenle DSTNet+ deneysel kaldı. Ağırlıklar ve yerel deneme betikleri depoya dahil edilmedi. Eğitimde kullanılan yerel indirmelerin yeniden dağıtım izinleri doğrulanmadı.
