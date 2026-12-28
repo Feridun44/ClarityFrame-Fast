@@ -17,7 +17,7 @@ def ozet(path):
     return hashlib.sha256(data).hexdigest()
 
 
-def kiyas(girdi, model, cihaz, tekrar, cip):
+def kiyas(girdi, model, cihaz, tekrar, cip, fp16=False):
     sureler = {False: [], True: []}
     ref = None
     with tempfile.TemporaryDirectory() as klasor:
@@ -25,7 +25,7 @@ def kiyas(girdi, model, cihaz, tekrar, cip):
         for i in range(tekrar):
             for paralel in ((False, True) if i % 2 == 0 else (True, False)):
                 print('Paralel' if paralel else 'Seri', flush=True)
-                n, sure = calistir(girdi, hedef, model, cihaz, cip=cip, paralel=paralel)
+                n, sure = calistir(girdi, hedef, model, cihaz, cip=cip, paralel=paralel, fp16=fp16)
                 deger = (n, ozet(hedef))
                 if ref is not None and deger != ref:
                     raise RuntimeError('Görüntü, ses veya zamanlama değişti. Çıktıları ayrı inceleyin.')
@@ -44,5 +44,6 @@ if __name__ == '__main__':
     p.add_argument('--cihaz', default='mps')
     p.add_argument('--cipsiz', action='store_true')
     p.add_argument('--tekrar', type=int, choices=range(1, 11), default=3)
+    p.add_argument('--fp16', action='store_true')
     a = p.parse_args()
-    kiyas(a.girdi, a.model, a.cihaz, a.tekrar, not a.cipsiz)
+    kiyas(a.girdi, a.model, a.cihaz, a.tekrar, not a.cipsiz, a.fp16)
