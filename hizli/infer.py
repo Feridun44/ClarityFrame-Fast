@@ -1,6 +1,7 @@
 """python -m hizli.infer girdi.mp4 cikti.mp4 --model YOL"""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import math
 import os
@@ -17,7 +18,7 @@ import torch.nn.functional as F
 
 from engine import model_filter, model_input, model_output, probe
 from hizli.akis import akis_bul
-from hizli.model import AkisliAg, HizliAg
+from hizli.model import AkisliAg, HizliAg, hizala
 from hizli.motor import akit, kur
 
 
@@ -57,7 +58,7 @@ def sekiz_bit(y, keskin=None):
 
 
 @torch.inference_mode()
-def buyut(net, tip, kare, cihaz, keskin=None):
+def buyut(net, tip, kare, cihaz, keskin=None, hazir_akis=None):
     """Akışlı ağ geçmişi `net.gecmis` içinde tutar: her video için yeniden `yukle`.
 
     `keskin`: (sigma, güç). Yalnız çıktıyı etkiler, taşınan geçmişe girmez.
@@ -66,7 +67,7 @@ def buyut(net, tip, kare, cihaz, keskin=None):
     x = x.contiguous(memory_format=torch.channels_last)
     if isinstance(net, AkisliAg):
         onceki, durum = net.gecmis
-        akis = torch.from_numpy(akis_bul(kare, onceki)).to(cihaz).permute(2, 0, 1)[None]
+        akis = torch.from_numpy(hazir_akis if hazir_akis is not None else akis_bul(kare, onceki)).to(cihaz).permute(2, 0, 1)[None]
         y, durum = net.adim(x, akis, durum)
         net.gecmis = kare, durum
     else:
@@ -74,7 +75,49 @@ def buyut(net, tip, kare, cihaz, keskin=None):
     return sekiz_bit(y, keskin).cpu().numpy()
 
 
-def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., cip=True):
+def akisli_kareler(kareler, paralel):
+    """Tek işçiyle en fazla bir kare ileri bakar. Ağın durumu sırayla güncellenir."""
+    if not paralel:
+        for kare in kareler:
+            yield kare, None
+        return
+
+    def hazirla(kare, onceki):
+        return kare, akis_bul(kare, onceki)
+
+    with ThreadPoolExecutor(max_workers=1) as havuz:
+        onceki = bekleyen = None
+        for kare in kareler:
+            siradaki = havuz.submit(hazirla, kare, onceki)
+            if bekleyen is not None:
+                yield bekleyen.result()
+            onceki, bekleyen = kare, siradaki
+        if bekleyen is not None:
+            yield bekleyen.result()
+
+
+@torch.inference_mode()
+def onizleme_sonu(net, tip, ciftler, cihaz, keskin):
+    """Geçmişi tam işle, yalnız gösterilecek son kareyi büyüt."""
+    onceki = durum = None
+    for kare, hazir in ciftler:
+        if type(net) is AkisliAg:
+            x = torch.from_numpy(kare).to(cihaz).permute(2, 0, 1)[None].to(tip) / 255
+            x = x.contiguous(memory_format=torch.channels_last)
+            akis = torch.from_numpy(hazir if hazir is not None else akis_bul(kare, onceki))
+            akis = akis.to(cihaz).permute(2, 0, 1)[None]
+            if durum is None:
+                durum = x.new_zeros(1, net.kanal, *x.shape[-2:])
+            durum = net.govde(torch.cat((x, hizala(durum, akis)), 1))
+        onceki = kare
+    if onceki is None:
+        raise ValueError("Önizleme için kare bulunamadı")
+    if durum is None:
+        return buyut(net, tip, onceki, cihaz, keskin)
+    return sekiz_bit(net.son(x, durum), keskin).cpu().numpy()
+
+
+def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., cip=True, paralel=True, onizleme=False):
     """`keskin` 0-1: görünümü sertleştirir. İndirilen videolarda orijinale benzerliği düşürdüğü için kapalıdır."""
     if not 0 <= keskin <= 1:
         raise ValueError("keskin 0 ile 1 arasında olmalı")
@@ -99,10 +142,10 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., cip=True):
         "-r", hiz, "-pix_fmt", "rgb24", "-f", "rawvideo", "-"], stdout=subprocess.PIPE)
     kopya = ses and ses["codec_name"] in ("aac", "mp3", "ac3", "opus")
     yaz = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "error", "-n", "-f", "rawvideo", "-pix_fmt", "rgb24",
-        "-s", f"{3 * w}x{3 * h}", "-r", hiz, "-i", "-", "-i", str(girdi), "-map", "0:v", "-map", "1:a:0?",
+        "-s", f"{3 * w}x{3 * h}", "-r", hiz, "-i", "-", "-i", str(girdi), "-map", "0:v", *(["-an"] if onizleme else ["-map", "1:a:0?"]),
         "-vf", f"scale={kucult}out_color_matrix=bt709:out_range=tv:flags={'area+' if kucult else ''}accurate_rnd+full_chroma_int,"
                "format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf), "-color_primaries", "bt709",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "0" if onizleme else str(crf), "-color_primaries", "bt709",
         "-color_trc", "bt709", "-colorspace", "bt709", "-c:a", "copy" if kopya else "aac",
         "-movflags", "+faststart", str(gecici)], stdin=subprocess.PIPE)
     giren, cikan, hatalar = Queue(4), Queue(4), []
@@ -122,7 +165,7 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., cip=True):
         while (k := cikan.get()) is not None:
             if not hatalar:
                 try:
-                    yaz.stdin.write(k.tobytes())
+                    yaz.stdin.write(memoryview(np.ascontiguousarray(k)).cast("B"))
                 except Exception as e:
                     hatalar.append(e)
 
@@ -131,9 +174,14 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., cip=True):
         t.start()
     n, t0 = 0, time.time()
     try:
-        motor = kur(net, h, w, p["duration"] * float(Fraction(hiz)), cihaz) if cip else None
-        sonuclar = (akit(net, tip, kareler(), cihaz, keskin, motor) if motor
-                    else (buyut(net, tip, k, cihaz, keskin) for k in kareler()))
+        motor = kur(net, h, w, p["duration"] * float(Fraction(hiz)), cihaz) if cip and not onizleme else None
+        ciftler = akisli_kareler(kareler(), paralel and isinstance(net, AkisliAg))
+        if onizleme:
+            sonuclar = [onizleme_sonu(net, tip, ciftler, cihaz, keskin)]
+        elif motor:
+            sonuclar = akit(net, tip, ciftler, cihaz, keskin, motor, cift=True)
+        else:
+            sonuclar = (buyut(net, tip, k, cihaz, keskin, akis) for k, akis in ciftler)
         for sonuc in sonuclar:
             if hatalar:
                 raise hatalar[0]
@@ -167,5 +215,7 @@ if __name__ == "__main__":
     a.add_argument("--cihaz", default="mps")
     a.add_argument("--keskin", type=float, default=0., help="0-1, varsayılan 0 (kapalı)")
     a.add_argument("--cipsiz", action="store_true", help="Neural Engine'i kullanma")
+    a.add_argument("--seri", action="store_true", help="Karşılaştırma için hareketi aynı iş parçacığında hesapla")
+    a.add_argument("--onizleme", action="store_true", help="Yalnız son kareyi sessiz olarak yaz")
     a = a.parse_args()
-    calistir(a.girdi, a.cikti, a.model, a.cihaz, keskin=a.keskin, cip=not a.cipsiz)
+    calistir(a.girdi, a.cikti, a.model, a.cihaz, keskin=a.keskin, cip=not a.cipsiz, paralel=not a.seri, onizleme=a.onizleme)
