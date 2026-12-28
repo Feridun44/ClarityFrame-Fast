@@ -103,10 +103,12 @@ def transfer(frames, weights, radius=12):
             window.append(new)
 
 
-def learned(local=False):
+def learned(local=False, *, motion=False):
     path = WEIGHTS.with_name('peak-local.json') if local else WEIGHTS
+    if motion:
+        path = WEIGHTS.with_name("peak-motion.json")
     weights = json.loads(path.read_text())['weights']
-    if len(weights) != (64 if local else 2) or not all(0 <= v <= 1 for v in weights):
+    if len(weights) != (64 if local or motion else 2) or not all(0 <= v <= 1 for v in weights):
         raise ValueError('Invalid peak gains')
     return weights
 
@@ -118,7 +120,9 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('source', type=Path)
     parser.add_argument('target', type=Path)
-    parser.add_argument('--local',action='store_true')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--local',action='store_true')
+    modes.add_argument('--motion',action='store_true')
     args = parser.parse_args()
     cv.setNumThreads(2)
-    export(args.source, args.target, 1080, renderer=lambda seq: maximum(seq, peak=True, local_peak=args.local))
+    export(args.source, args.target, 1080, renderer=lambda seq: maximum(seq, peak="motion" if args.motion else True, local_peak=args.local))

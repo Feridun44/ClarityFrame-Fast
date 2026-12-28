@@ -40,3 +40,16 @@ class PeakTests(unittest.TestCase):
         self.assertEqual(flow.call_count,4)
         self.assertLess(cv.absdiff(recovered[1],self.a).mean(),
                         cv.absdiff(frames[1],self.a).mean())
+
+    def test_exposure_gains(self):
+        table = np.asarray(learned(motion=True))
+        self.assertEqual(table.shape,(64,))
+        self.assertTrue(np.isfinite(table).all())
+        self.assertFalse(np.array_equal(table,learned(True)))
+        recovered = list(transfer([self.a]*3,table))
+        np.testing.assert_array_equal(recovered,[self.a]*3)
+
+    def test_invalid_mode(self):
+        from hizli.maximum import maximum
+        with self.assertRaises(ValueError):
+            list(maximum([],peak='invalid'))

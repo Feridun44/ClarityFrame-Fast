@@ -25,7 +25,8 @@ def evaluate(folder, average=False):
         return avg(True), avg(False)
     return np.array([score(blurred),score(list(transfer(blurred,(.8,.8)))),
                      score(list(transfer(blurred,learned()))),
-                     score(list(transfer(blurred,learned(True))))])
+                     score(list(transfer(blurred,learned(True)))),
+                     score(list(transfer(blurred,learned(motion=True))))])
 
 
 if __name__=='__main__':

@@ -1,6 +1,6 @@
 # En net komşu kareden ayrıntı aktarımı
 
-ClarityFrame içinde iki deneysel aktarım modeli var. Arayüzde tek düğme korunuyor. Varsayılan işlemde aktarım kapalı. Önceki doğrudan büyütme ağı bu deneyde kullanılmadı.
+Bu deney aktarım kapalıyken ölçülen sonuçları temel alır. [Sonraki karşılaştırma](hareket-secimi.md) sonucunda bölgesel aktarım uygulamanın tek düğmeli akışına eklendi. Önceki doğrudan büyütme ağı bu deneyde kullanılmadı.
 
 ## Uygulama
 

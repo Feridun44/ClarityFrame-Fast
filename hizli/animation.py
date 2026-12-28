@@ -121,7 +121,7 @@ def export(source, target, goal, second=None, weights=None, auto=False, *, rende
             frames = renderer(images)
         elif auto:
             from hizli.maximum import maximum
-            frames = maximum(images)
+            frames = maximum(images, local_peak=True)
         else:
             frames = upscale(images, weights)
         for i, frame in enumerate(frames, 1):

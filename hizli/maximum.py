@@ -242,10 +242,13 @@ def render_scene(frames,model,net,dtype):
 
 
 def maximum(images, *, texture=False, peak=False, local_peak=False):
-    peak = peak or local_peak
+    if peak not in (False, True, "fixed", "motion"):
+        raise ValueError("Unknown peak transfer mode")
+    peak = True if local_peak else peak
     if peak:
         from hizli.peak import transfer, learned
-        weights = learned(local_peak)
+        weights = ((.8,.8) if peak == 'fixed' else
+                   learned(local_peak, motion=peak == 'motion'))
     net,dtype = yukle(FAST_MODEL,'mps')
     detail = load_texture(TEXTURE_MODEL, "mps") if texture and TEXTURE_MODEL.is_file() else None
     index = 0
@@ -256,7 +259,7 @@ def maximum(images, *, texture=False, peak=False, local_peak=False):
         # Preserve original color instead of amplifying contrast before reconstruction.
         settings.update(contrast=1., saturation=1., texture=detail is not None)
         if peak:
-            settings['peak'] = 'local' if local_peak else 'global'
+            settings['peak'] = 'local' if local_peak else ('global' if peak is True else peak)
         print('scene='+json.dumps(dict(first=index,**settings)),flush=True)
         source = chain(samples,raw)
         if peak:
