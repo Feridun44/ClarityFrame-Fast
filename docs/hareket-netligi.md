@@ -53,3 +53,16 @@ Claude'un ortak incelemede önerdiği yerel değişim ölçümü, önceki sert k
 Bu örneklerle ayar yapıldığı için tablo bağımsız bir test sonucu değildir. Gerçek hareket alanı hatalı olabilir.
 
 Claude'un önceki sürümdeki 10 kliplik karşılaştırmasında otomatik renk artışı kapatılınca ortalama SSIM 0,7759'dan 0,7823'e çıktı. Hareket deneyinde karşılaştırmayı kolaylaştırmak için renk algoritması korunmuştur. Bu ölçüm yeni videonun sonucu değildir.
+
+## Aynı video üzerinde sonuçlar
+
+Önceki Tek Kalite solda, hareket düzeltmeli sürüm sağda. 481 kare, 24 fps, 1080 × 1908, 20,04 saniye. Ses akışı kaynakla birebir eşleşti.
+
+| Ölçüm | Önceki | Yeni | Değişim |
+|---|---:|---:|---:|
+| Hareketli kenar kontrastı, 370 kare | 15,213 | 15,856 | +%4,23 |
+| Patlama karesinde hareketli kenar kontrastı, kare 144 | 11,925 | 12,496 | +%4,79 |
+| Hareket telafili titreşim, 321 çift | 0,39097 | 0,39249 | +%0,39 |
+| Algılanan bölüm | 26 | 30 | +4 |
+
+Kaynakta 5–80 piksel/kare akış ölçülen alanlar görüntünün %5'inden fazlasını kaplıyorsa çıktıdaki Sobel büyüklüğünün bu alanlardaki ortalaması alındı. Titreşim için 480 × 848 boyutunda en fazla 24 çiftlik gruplar kullanıldı. Geçerli çift sayısıyla ağırlıklandırıldı. Kontrast arttı, titreşim biraz kötüleşti. Patlamadaki ağır bulanıklık sürüyor. Sonuç üretken görselin ayrıntı düzeyinde değil.
