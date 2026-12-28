@@ -2,7 +2,7 @@
 
 [English](README.md) | Türkçe
 
-ClarityFrame, düşük kaliteli videoyu kendi Mac'inizde 1080p'ye, 720p videoyu ise 4K'ya büyütür. Bu proje için eğitilmiş küçük bir model kullanır. Videonuz bilgisayarınızdan çıkmaz.
+ClarityFrame, düşük kaliteli videoyu kendi bilgisayarınızda 1080p'ye, 720p videoyu ise 4K'ya büyütür. Bu proje için eğitilmiş küçük bir model kullanır. Videonuz bilgisayarınızdan çıkmaz.
 
 ![240p, 360p, 480p ve 720p girdi için soldan sağa: büyütülmüş kaynak, ClarityFrame doğal, ClarityFrame keskin ve orijinal](docs/comparison.jpg)
 
@@ -32,7 +32,26 @@ ClarityFrame, Apple M2'de 360p videoda kare başına yaklaşık 0,2 saniye süre
 
 ## Kurulum
 
-Yapay zekâ modu için Apple işlemcili bir Mac gerekir. [Homebrew](https://brew.sh) da kurulu olmalıdır.
+### NVIDIA CUDA (deneysel)
+
+Linux üzerinde NVIDIA sürücüsü, FFmpeg, Node ve CUDA destekli PyTorch, NumPy ve opencv-python-headless içeren bir Python ortamı gerekir. Proje klasöründe bu ortamı etkinleştirin. İlk iki komut donanımı kontrol eder. NVIDIA kartı yoksa model testi atlanır.
+
+```bash
+python -c "from hizli.infer import cihaz_tipi; print(cihaz_tipi('cuda'))"
+python -m unittest discover -s hizli/tests -p test_cuda.py -v
+npm ci && npm run build
+CF_FAST_DEVICE=cuda CF_FAST_PYTHON="$(command -v python)" python server.py
+```
+
+Tek kart seçmek için örneğin `CF_FAST_DEVICE=cuda:0` kullanın. NVIDIA'da varsayılan FP32'dir. FP16 denemek için sunucuyu aynı ortam değişkenlerine `CF_FAST_FP16=1` ekleyerek yeniden başlatın. NVIDIA desteği fiziksel kartta henüz doğrulanmadı. Model GPU'da çalışır. Hareket analizi ve video kodlama CPU'da kalır. Kıyas komutunu önce normal, sonra `--fp16` ekleyerek çalıştırın. Her çalıştırma kendi içinde seri ve paralel işlemi karşılaştırır. İki hassasiyet arasında çıktı eşitliği beklenmez.
+
+```bash
+python -m hizli.kiyas input.mp4 --cihaz cuda --tekrar 3
+```
+
+### Mac (Apple Silicon)
+
+[Homebrew](https://brew.sh) gerekir.
 
 1. Araçları kurun:
 
