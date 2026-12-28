@@ -143,3 +143,9 @@ Comparison image: frames cropped, resized, compressed and upscaled from these vi
 - 240p and 360p rows: [蒲台島天后廟20201019](https://commons.wikimedia.org/wiki/File%3A%E8%92%B2%E5%8F%B0%E5%B3%B6%E5%A4%A9%E5%90%8E%E5%BB%9F20201019.webm) by Bert Brothers, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 - 480p row: [Naturschutzgebiet Riedensee lub 2025-02-14 mov01](https://commons.wikimedia.org/wiki/File%3ANaturschutzgebiet_Riedensee_lub_2025-02-14_mov01.webm) by Lukas Beck, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - 720p row: [Crimea Mountains Russia - 4K Video](https://commons.wikimedia.org/wiki/File%3ACrimea_Mountains_Russia_-_4K_Video.webm) by The View, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+
+### Detay 9 (deneysel)
+
+Mac için [Real-ESRGAN NCNN Vulkan](https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan) paketinin açıldığı klasörü `CF_REAL_ESRGAN` ile belirtin. Varsayılan klasör `~/tools/realesrgan`. Çalıştırılabilir `realesrgan-ncnn-vulkan` ve `models/realesrgan-x4plus.{param,bin}` gerekir. Model ve ikili dosyalar repoya dahil değildir. Hızlı modun mevcut Python ortamını kullanır. Çalışırken indirme ya da medya yüklemesi yapmaz.
+
+Detay 9 kısa kenarı 240 pikselden küçük kaynaklarda iki kez 4× üretken büyütme yapar. İkinci geçiş için ilk sonucu 270p'ye indirir. Diğer kaynaklarda tek geçiş yapar. İki ölçeği 1080p'de birleştirir, komşu kareleri DIS optik akışla hizalar ve renk uyuşmazlığında katkılarını azaltır. Önizleme de GPU kullanır ve yavaştır. Üretilen yüz, simge ve harfler güvenilir kanıt sayılmaz. Core ML ayarı bu mod için geçerli değildir.

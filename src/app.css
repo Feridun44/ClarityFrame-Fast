@@ -266,6 +266,9 @@ p[role] {
   margin: 0;
 }
 
+.sizes.versions button:last-child {
+  grid-column: 1 / -1;
+}
 .sizes.versions {
   display: grid;
   grid-template-columns: 1fr 1fr;

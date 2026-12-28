@@ -27,15 +27,17 @@ function App() {
   const ai = mode === "fast";
   const short = clip?.fast && Math.min(...clip.fast);
   const target =
-    look === 2 && version === 8
-      ? uhd
-        ? "4K"
-        : "1080p"
-      : !short
-        ? "1080p / 4K"
-        : short === 2160
+    look === 2 && version === 9
+      ? "1080p"
+      : look === 2 && version === 8
+        ? uhd
           ? "4K"
-          : short + "p";
+          : "1080p"
+        : !short
+          ? "1080p / 4K"
+          : short === 2160
+            ? "4K"
+            : short + "p";
   const options = ai
     ? "m=fast&k=" +
       look +
@@ -118,7 +120,7 @@ function App() {
       await post(
         "export?" +
           options +
-          (ai && look === 2 && !accelerate ? "&coreml=0" : ""),
+          (ai && look === 2 && version !== 9 && !accelerate ? "&coreml=0" : ""),
       );
       done(true);
     } catch {
@@ -311,7 +313,7 @@ function App() {
               {look === 2 && (
                 <>
                   <div className="sizes versions">
-                    {[5, 6, 7, 8].map((v) => (
+                    {[5, 6, 7, 8, 9].map((v) => (
                       <button
                         key={String(v)}
                         className={version === v ? "active" : ""}
@@ -349,41 +351,48 @@ function App() {
                     </div>
                   )}
                   <p className="note">
-                    {version === 8
+                    {version === 9
                       ? t(
-                          "Kenar ve yazı ayrıntıları için komşu karelerden yararlanır. Küçük karakterler hatalı olabilir.",
-                          "Uses neighboring frames for edges and lettering. Small characters may be inaccurate.",
+                          "Deneysel • Yerel GPU ile yavaş çalışır. Üretilen dokular, yüzler ve yazılar gerçeğinden farklı olabilir.",
+                          "Experimental • Slow on local GPU. Generated textures, faces and text may be inaccurate.",
                         )
-                      : version === 7
+                      : version === 8
                         ? t(
-                            "Hareketli karelerde doku ve yazı ayrıntılarını korumak için eğitildi.",
-                            "Trained to preserve texture and lettering across moving frames.",
+                            "Kenar ve yazı ayrıntıları için komşu karelerden yararlanır. Küçük karakterler hatalı olabilir.",
+                            "Uses neighboring frames for edges and lettering. Small characters may be inaccurate.",
                           )
-                        : version === 6
+                        : version === 7
                           ? t(
-                              "Yüz, çevre ve yazı modelleri birlikte ince ayarlandı.",
-                              "Face, scene and text models were fine-tuned together.",
+                              "Hareketli karelerde doku ve yazı ayrıntılarını korumak için eğitildi.",
+                              "Trained to preserve texture and lettering across moving frames.",
                             )
-                          : t(
-                              "Yüz, çevre ve yazı modelleri ayrı eğitildi.",
-                              "Face, scene and text models were trained separately.",
-                            )}
+                          : version === 6
+                            ? t(
+                                "Yüz, çevre ve yazı modelleri birlikte ince ayarlandı.",
+                                "Face, scene and text models were fine-tuned together.",
+                              )
+                            : t(
+                                "Yüz, çevre ve yazı modelleri ayrı eğitildi.",
+                                "Face, scene and text models were trained separately.",
+                              )}
                   </p>
-                  <label className="coreml">
-                    <input
-                      type="checkbox"
-                      checked={accelerate}
-                      disabled={!!busy}
-                      onChange={(e) => {
-                        setAccelerate(e.target.checked);
-                        done(false);
-                      }}
-                    />
-                    {t(
-                      "Dışa aktarırken Core ML kullan (varsa)",
-                      "Use Core ML on export when available",
-                    )}
-                  </label>
+                  {version !== 9 && (
+                    <label className="coreml">
+                      <input
+                        type="checkbox"
+                        checked={accelerate}
+                        disabled={!!busy}
+                        onChange={(e) => {
+                          setAccelerate(e.target.checked);
+                          done(false);
+                        }}
+                      />
+                      {t(
+                        "Dışa aktarırken Core ML kullan (varsa)",
+                        "Use Core ML on export when available",
+                      )}
+                    </label>
+                  )}
                 </>
               )}
               {look === 1 && (
@@ -432,8 +441,8 @@ function App() {
             <span>
               {clip &&
                 (ai
-                  ? (look === 2 && version === 8
-                      ? clip.sizes8[Number(uhd)]
+                  ? (look === 2 && version >= 8
+                      ? clip.sizes8[Number(version === 8 && uhd)]
                       : clip.fast
                     ).join(" × ")
                   : Math.floor((clip.width * scale) / 2) * 2 +

@@ -54,7 +54,7 @@ class Handler(BaseHTTPRequestHandler):
         params = parse_qs(url.query)
         sharp = params.get('k') == ['1']
         if params.get('k') == ['2']:
-            sharp = {'6': 'detail6', '7': 'detail7', '8': 'detail8'}.get(params.get('v', [''])[0], 'detail')
+            sharp = {'6': 'detail6', '7': 'detail7', '8': 'detail8', '9': 'detail9'}.get(params.get('v', [''])[0], 'detail')
             if sharp == 'detail8' and params.get('uhd') == ['1']:
                 sharp = 'detail8-4k'
         try:
@@ -118,6 +118,7 @@ class Handler(BaseHTTPRequestHandler):
                                    detail6=engine.DETAIL6_MODEL.is_file(),
                                    detail7=engine.DETAIL7_MODEL.is_file(),
                                    sizes8=[engine.resized(info['width'], info['height'], n) for n in (1080, 2160)],
+                                   detail9=engine.detail9_available(),
                                    detail8=engine.DETAIL7_MODEL.is_file() and engine.DETAIL8_MODEL.is_file()))
         finally:
             incoming.unlink(missing_ok=True)
