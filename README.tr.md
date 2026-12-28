@@ -200,3 +200,20 @@ Komut satırında `python -m hizli.infer` komutuna `--hareket` eklenebilir. AI �
 Filtre, mevcut optik akışın yönünde yumuşak kenarları arar. İlk kare, algılanan sahne kesmeleri ve iki pikseli aşmayan hareketler korunur. Uyuşmayan komşuların etkisi azaltılır. Ağ girişindeki değişim renk kanalı başına en çok 6 düzeydir. Ağ çıkışına bu sınır uygulanmaz. Hareketli küçük nesneler net bir arka plan önünde gözden kaçabilir.
 
 CPU üzerinde, kodlama öncesi RGB PSNR karşılaştırması yapıldı. 12 görüntüden üretilen altı karelik yatay kaydırmalarda hareket kare başına 6 girdi pikseliydi. Beş piksel yatay bulanıklık eklendiğinde 8 sonuç iyileşti, 4 sonuç geriledi. Ortalama fark +0,015 dB oldu. Ayrı bir denemede 15 gerçek klibe yatay veya dikey beş piksellik yapay bulanıklık eklendi. Bir sonuç iyileşti, 3 sonuç geriledi, 11 sonuç aynı kaldı. Ortalama fark +0,0005 dB oldu. Ek bulanıklık uygulanmayan 27 kontrolde PSNR aynı kaldı. Bu kısa denemeler doğal kamera bulanıklığına veya uzun videolarda titremeye ilişkin bir iyileşme kanıtlamıyor.
+
+## Yüz ve ince detay (deneysel)
+
+Normal başlatmada kapalıdır. Mac'te proje kökünden aşağıdaki komutlarla etkinleştirilir. İlk komutlar yalnızca algılama modelini indirir. ClarityFrame video göndermez ve kendiliğinden model indirmez.
+
+```bash
+mkdir -p "$HOME/tools/clarity-models"
+model="$HOME/tools/clarity-models/face_detection_yunet_2023mar.onnx"
+curl -fL https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx -o "$model" &&
+CF_FAST_FACE_MODEL="$model" python3 server.py
+```
+
+Komut satırında `python -m hizli.infer` komutuna `--yuz-modeli "$model"` eklenebilir. Algılayıcı [OpenCV Zoo YuNet 2023mar](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) dosyasıdır. [Kaynak lisansı](https://github.com/opencv/opencv_zoo/blob/main/models/face_detection_yunet/LICENSE) ve modelin kullanım koşulları ayrıca değerlendirilmelidir. Uygulama dosyanın SHA-256 özetini kontrol eder. Bu dosya depoya eklenmemiştir.
+
+Modu ilk denemede Doğal görünümle kullanın. AI çıktısında YuNet yüz ve göz konumlarını bulur. Filtre gözlerin çevresi ve tahmini saç çizgisindeki yerel parlaklık ayrıntılarını en fazla 5 seviye artırır veya azaltır. Piksel konumları değişmez. Yeni yüz üretmez. 32 pikselden küçük yüzleri ve düşük güvenli tespitleri atlar. Her kare bağımsız algılandığından hızlı dönüşlerde etki değişebilir. Ek işlem CPU üzerinde yapılır.
+
+Dört adet 12 karelik örnek 288×288 boyutundan 96×96 boyutuna indirildi. Ek Gauss bulanıklığı uygulanan sürümlerde tam kare PSNR ortalama 0,003 dB arttı. Bir klipte algılama eşiği geçilmedi. Ek bulanıklık olmayan dört sürümün üçü değişmedi, birinde yaklaşık 0,0006 dB kayıp görüldü. Ayrı yedi kontrol klibinde filtre devreye girmedi. Bunlar küçük geliştirme testleridir. Kimlik benzerliği veya uzun videolardaki tutarlılık ölçülmedi.
