@@ -18,6 +18,7 @@ import torch.nn.functional as F
 
 from engine import model_filter, model_input, model_output, probe
 from hizli.akis import akis_bul
+from hizli.cift import cift_yon
 from hizli.model import AkisliAg, HizliAg, hizala
 from hizli.motor import akit, kur
 
@@ -140,8 +141,13 @@ def onizleme_sonu(net, tip, ciftler, cihaz, keskin):
     return sekiz_bit(net.son(x, durum), keskin).cpu().numpy()
 
 
-def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., cip=True, paralel=False, onizleme=False, fp16=False):
+def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., cip=True, paralel=False, onizleme=False, fp16=False,
+             cift=False, hedef=None):
     """`keskin` 0-1: görünümü sertleştirir. İndirilen videolarda orijinale benzerliği düşürdüğü için kapalıdır."""
+    if cift and paralel:
+        raise ValueError("Çift yönlü akış ve paralel akış birlikte kullanılamaz")
+    if hedef is not None and (not onizleme or hedef < 0):
+        raise ValueError("Kare hedefi yalnızca önizlemede ve sıfırdan başlayarak kullanılabilir")
     if not 0 <= keskin <= 1:
         raise ValueError("keskin 0 ile 1 arasında olmalı")
     girdi, cikti = Path(girdi), Path(cikti)
@@ -203,7 +209,11 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., cip=True, para
     n, t0 = 0, time.time()
     try:
         motor = kur(net, h, w, p["duration"] * float(Fraction(hiz)), cihaz) if cip and not onizleme else None
-        ciftler = akisli_kareler(kareler(), paralel and isinstance(net, AkisliAg))
+        ciftler = (cift_yon(kareler()) if cift else
+                   akisli_kareler(kareler(), paralel and isinstance(net, AkisliAg)))
+        if hedef is not None:
+            # Gelecek kare yalnız hizalama içindir. FFmpeg borusunu tamamen tüket.
+            ciftler = (oge for i, oge in enumerate(ciftler) if i <= hedef)
         if onizleme:
             sonuclar = [onizleme_sonu(net, tip, ciftler, cihaz, keskin)]
         elif motor:
@@ -248,5 +258,8 @@ if __name__ == "__main__":
     a.add_argument("--paralel", action="store_true", help="Hareket hesabını ayrı iş parçacığında dene")
     a.add_argument("--onizleme", action="store_true", help="Yalnız son kareyi sessiz olarak yaz")
     a.add_argument("--fp16", action="store_true", help="CUDA için deneysel yarım hassasiyet")
+    a.add_argument("--cift-yon", action="store_true", help="Önceki ve sonraki kareyle deneysel gürültü azaltma")
+    a.add_argument("--hedef", type=int, help="Önizleme klibindeki kare numarası (0 tabanlı)")
     a = a.parse_args()
-    calistir(a.girdi, a.cikti, a.model, a.cihaz, keskin=a.keskin, cip=not a.cipsiz, paralel=a.paralel, onizleme=a.onizleme, fp16=a.fp16)
+    calistir(a.girdi, a.cikti, a.model, a.cihaz, keskin=a.keskin, cip=not a.cipsiz, paralel=a.paralel, onizleme=a.onizleme, fp16=a.fp16,
+             cift=a.cift_yon, hedef=a.hedef)
