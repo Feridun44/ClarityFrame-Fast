@@ -43,11 +43,13 @@ def sample(frames, rng):
     return np.concatenate((x,y[None]))[:,24:104,24:104].astype(np.float16)
 
 
-def build(root):
+def build(root, draws=6):
     cv.setNumThreads(1)
     for path in sorted(list(root.glob('*.avi'))+list(root.glob('*.mp4'))):
         hold = path.stem.endswith(('-140','-143','-146','-5'))
         dest = root/(('val-' if hold else 'train-')+path.stem+'.npy')
+        if not hold and draws != 6:
+            dest = root/f'aug{draws}-{path.stem}.npy'
         if dest.exists():
             continue
         rng = np.random.default_rng(sum((i+1)*ord(c) for i,c in enumerate(path.name)))
@@ -63,7 +65,7 @@ def build(root):
             buffer = buffer[-3:]
             if len(buffer)<3 or i%4:
                 continue
-            for _ in range(6):
+            for _ in range(6 if hold else draws):
                 x, y = rng.integers([0,0],[832,412])
                 patch = [f[y:y+128,x:x+128] for f in buffer]
                 if patch[1].std()>8:
@@ -74,9 +76,12 @@ def build(root):
             print(dest.name,len(rows),flush=True)
 
 
-def load(root, split):
-    files = sorted(root.glob(split+'-*.npy'))
-    return torch.from_numpy(np.concatenate([np.load(p) for p in files]))
+def load(root, split, draws=6):
+    prefix = f'aug{draws}' if split == 'train' and draws != 6 else split
+    files = sorted(root.glob(prefix+'-*.npy'))
+    if not files:
+        raise ValueError(f'No {split} patches found')
+    return torch.from_numpy(np.concatenate([np.load(p, mmap_mode='r') for p in files]))
 
 
 def loss(pred, target):
@@ -88,18 +93,35 @@ def loss(pred, target):
     return ((inner.abs()+.45*band.abs()+2*inner.square())*weight).mean()
 
 
-def train(root, dest, steps):
+def augment(b, step):
+    # Reflect velocity components with the image, keeping the target aligned.
+    if step & 1:
+        b = b.flip(-1)
+        b[:,3].neg_()
+    if step & 2:
+        b = b.flip(-2)
+        b[:,4].neg_()
+    if step & 4:
+        b = b.transpose(-1,-2)[:,[0,1,2,4,3,5]]
+    return b
+
+
+def train(root, dest, steps, initial=None, draws=6):
     torch.manual_seed(207)
     device = 'mps' if torch.backends.mps.is_available() else 'cpu'
     net = Deblur().to(device, memory_format=torch.channels_last)
-    data, valid = load(root,'train'), load(root,'val')
-    opt = torch.optim.AdamW(net.parameters(),lr=.00055)
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(opt,steps,eta_min=.00006)
+    if initial:
+        if dest.exists():
+            raise FileExistsError(dest)
+        net.load_state_dict(torch.load(initial, map_location='cpu', weights_only=True)['model'])
+    data, valid = load(root,'train',draws), load(root,'val')
+    opt = torch.optim.AdamW(net.parameters(),lr=.000045 if initial else .00055)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(opt,steps,eta_min=.000005 if initial else .00006)
     print(device,len(data),len(valid),flush=True)
     best = float('inf')
     start = time.monotonic()
     for step in range(steps+1):
-        if step % 400 == 0 or step == steps:
+        if step % (100 if initial else 400) == 0 or step == steps:
             with torch.no_grad():
                 scores = []
                 for b in valid.split(16):
@@ -111,12 +133,16 @@ def train(root, dest, steps):
                 score,base,mse,raw = (torch.stack(scores).sum(0)/len(valid)).tolist()
                 print(step,'loss',round(score,5),'base',round(base,5),'PSNR gain',
                       round(10*np.log10(raw/mse),3),'seconds',round(time.monotonic()-start),flush=True)
-                if score < best and score < base:
+                if initial and step == 0:
+                    best, original_mse = score, mse
+                elif score < best and score < base and (not initial or mse < original_mse):
                     best = score
                     torch.save({'model': net.state_dict(),'step':step}, dest)
         if step == steps:
             break
         b = data.index_select(0,torch.randint(len(data),(12,))).to(device,dtype=torch.float32)
+        if initial:
+            b = augment(b, step)
         opt.zero_grad(set_to_none=True)
         objective = loss(net(b[:,:5]),b[:,5:])
         objective.backward()
@@ -130,7 +156,11 @@ if __name__ == '__main__':
     parser.add_argument('root',type=Path)
     parser.add_argument('--out',type=Path)
     parser.add_argument('--steps',type=int,default=4800)
+    parser.add_argument('--initial',type=Path)
+    parser.add_argument('--draws', type=int, default=6)
     args = parser.parse_args()
-    build(args.root)
+    if args.draws < 1 or args.steps < 1:
+        parser.error('draws and steps must be positive')
+    build(args.root, args.draws)
     if args.out:
-        train(args.root,args.out,args.steps)
+        train(args.root,args.out,args.steps,args.initial,args.draws)

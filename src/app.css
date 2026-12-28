@@ -12,8 +12,7 @@ body {
 header,
 .row,
 main,
-.sizes,
-.mode {
+.sizes {
   display: flex;
   align-items: center;
   gap: 16px;
@@ -189,17 +188,6 @@ small {
   font-size: 12px;
   line-height: 1.5;
 }
-.mode {
-  width: 100%;
-  background: none;
-  justify-content: space-between;
-  padding: 13px;
-  border: var(--border);
-  border-radius: 9px;
-  color: #9197a0;
-  margin: 8px 0;
-}
-.mode span,
 .meta,
 .timeline {
   font-size: 12px;
@@ -255,34 +243,6 @@ p[role] {
   }
 }
 
-.coreml {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-}
-.coreml input {
-  width: auto;
-  margin: 0;
-}
-
-.sizes.versions button:last-child {
-  grid-column: 1 / -1;
-}
-.sizes.versions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  margin: 8px 0;
-}
-
-.sizes.looks {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.sizes.looks button:first-child {
-  grid-column: 1 / -1;
-}
 .selection {
   font-size: 13px;
   max-height: 190px;

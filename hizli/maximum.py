@@ -5,9 +5,10 @@ from itertools import chain, groupby, islice
 import cv2 as cv
 import numpy as np
 
-from engine import ANIM2_MODEL, FAST_MODEL
+from engine import FAST_MODEL, AUTO_MODEL
 from hizli.akis import akis_bul, KESME
 from hizli.anim2 import restore
+from hizli.temporal_clean import clean, measure
 from hizli.detail9 import gan
 from hizli.infer import buyut, yukle
 
@@ -53,7 +54,8 @@ def profile(samples):
     if 50 < y.mean() < 205 and hi-lo > 38:
         gain += min(.19, max(0., (209-(hi-lo))/310))
     chroma = 1. + (min(.16, max(0., (104-sat)/330)) if 12 < sat < 104 and hi-lo > 38 else 0.)
-    return dict(contrast=round(float(gain),3), saturation=round(chroma,3),
+    noise = float(np.median([measure(a) for a in samples[::3]]))
+    return dict(noise=round(noise, 2), contrast=round(float(gain),3), saturation=round(chroma,3),
                 pivot=int(y.mean()), strokes=round(float(strokes(y).mean()),3))
 
 
@@ -139,12 +141,14 @@ def enhance(image, previous, settings):
 def finish(low, high):
     src = cv.resize(low,high.shape[1::-1],interpolation=cv.INTER_LANCZOS4)
     mix = cv.addWeighted(high,.88,src,.12,0)
-    return cv.addWeighted(mix,1.28,cv.GaussianBlur(mix,(0,0),1.7),-.28,0)
+    sharp = cv.addWeighted(mix,1.28,cv.GaussianBlur(mix,(0,0),1.7),-.28,0)
+    # Cap overshoot against the local color range.
+    return cv.max(cv.erode(mix, None), cv.min(cv.dilate(mix, None), sharp))
 
 
 def corrected(images, settings):
     previous = None
-    for a in restore(images, ANIM2_MODEL):
+    for a in restore(clean(images, settings["noise"]), AUTO_MODEL):
         yield enhance(a, previous, settings)
         previous = a
 

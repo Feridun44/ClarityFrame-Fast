@@ -125,6 +125,7 @@ class Handler(BaseHTTPRequestHandler):
                                    detail7=engine.DETAIL7_MODEL.is_file(),
                                    sizes8=[engine.resized(info['width'], info['height'], n) for n in (1080, 2160)],
                                    animation=engine.animation_available(),
+                                   automatic=engine.animation_available() and engine.AUTO_MODEL.is_file(),
                                    animation2=engine.animation_available() and engine.ANIM2_MODEL.is_file(),
                                    detail9=engine.detail9_available(),
                                    detail8=engine.DETAIL7_MODEL.is_file() and engine.DETAIL8_MODEL.is_file()))

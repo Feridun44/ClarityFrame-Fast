@@ -8,14 +8,7 @@ function App() {
   const [en, language] = useState(false),
     t = (tr, english) => (en ? english : tr);
   const [clip, setClip] = useState(null),
-    [strength, level] = useState(60),
-    [scale, resize] = useState(1),
-    [mode, pick] = useState("basic"),
-    [look, setLook] = useState(0),
-    [anim, setAnim] = useState(1),
-    [version, setVersion] = useState(5),
-    [uhd, setUhd] = useState(false),
-    [accelerate, setAccelerate] = useState(true);
+    [uhd, setUhd] = useState(false);
   const [time, seek] = useState(0),
     [split, divide] = useState(50),
     [frames, show] = useState([]);
@@ -26,32 +19,17 @@ function App() {
     [drag, highlight] = useState(false);
   const [scenes, setScenes] = useState([]);
   const input = useRef(null);
-  const ai = mode === "fast";
-  const short = clip?.fast && Math.min(...clip.fast);
-  const selectable = look === 4 || look === 3 || (look === 2 && version === 8);
-  const target =
-    look === 2 && version === 9
-      ? "1080p"
-      : selectable
-        ? uhd
-          ? "4K"
-          : "1080p"
-        : !short
-          ? "1080p / 4K"
-          : short === 2160
-            ? "4K"
-            : short + "p";
-  const options = ai
-    ? "m=fast&k=" +
-      look +
-      (look === 2
-        ? "&v=" + version + (version === 8 && uhd ? "&uhd=1" : "")
-        : look === 3
-          ? "&v=" + anim + (uhd ? "&uhd=1" : "")
-          : look === 4 && uhd
-            ? "&uhd=1"
-            : "")
-    : "s=" + strength + "&x=" + scale;
+  const ai = Boolean(clip?.fast);
+  const automatic = ai && clip.automatic;
+  const scale = clip && Math.min(clip.width, clip.height) <= 540 ? 2 : 1;
+  const options = automatic
+    ? "m=fast&k=4" + (uhd ? "&uhd=1" : "")
+    : ai
+      ? "m=fast&k=0"
+      : "s=" +
+        (clip && Math.min(clip.width, clip.height) > 720 ? 15 : 35) +
+        "&x=" +
+        scale;
   async function post(route, body) {
     const response = await fetch(route, { method: "POST", body });
     if (!response.ok) throw Error();
@@ -66,16 +44,8 @@ function App() {
       const info = await post("upload", file);
       show([]);
       seek(0);
-      pick(info.fast ? "fast" : "basic");
-      setVersion(5);
-      setAnim(info.animation2 ? 2 : 1);
       setUhd(false);
-      setLook(info.fast && info.detail ? 2 : 0);
-      if (!info.fast) {
-        const shortSide = Math.min(info.width, info.height);
-        resize(shortSide <= 540 ? 2 : 1);
-        level(shortSide > 720 ? 15 : 35);
-      }
+      setScenes([]);
       setClip({ ...info, id: Date.now(), name: file.name });
     } catch {
       fail(true);
@@ -125,11 +95,7 @@ function App() {
       600,
     );
     try {
-      const result = await post(
-        "export?" +
-          options +
-          (ai && look === 2 && version !== 9 && !accelerate ? "&coreml=0" : ""),
-      );
+      const result = await post("export?" + options);
       setScenes(result.scenes || []);
       done(true);
     } catch {
@@ -254,256 +220,55 @@ function App() {
           )}
         </section>
         <aside>
-          <h3>{t("Netleştirme", "Enhancement")}</h3>
-          <small>{t("İŞLEM MODU", "MODE")}</small>
-          {[
-            ["basic", t("Hızlı", "Fast"), "FFmpeg"],
-            ["fast", t("Yapay zekâ", "AI"), target],
-          ].map(([key, name, note]) => (
-            <button
-              key={key}
-              className={"mode " + (mode === key ? "active" : "")}
-              aria-pressed={mode === key}
-              disabled={!!busy || (key === "fast" && !clip?.fast)}
-              onClick={() => {
-                if (mode === key) return;
-                pick(key);
-                show([]);
-                done(false);
-              }}
-            >
-              {name} <span>{note}</span>
-            </button>
-          ))}
-          <div className="mode">
-            Ultra <span>{t("Yakında", "Planned")}</span>
-          </div>
-          {clip && !clip.fast && (
-            <p className="note">
-              {t(
-                "Yapay zekâ modu için kısa kenarı en fazla 720 piksel olan bir video ve kurulu model gerekir.",
-                "AI mode needs a video with a short side of 720 pixels or less and an installed model.",
-              )}
-            </p>
-          )}
-          {ai && (
-            <p className="note">
-              {t(
-                "Kayıp ayrıntılar birebir geri gelmez. Önizleme birkaç saniye sürer. Dışa aktarma videonun kendisinden çok daha uzun sürer.",
-                "Lost detail does not come back exactly. A preview takes seconds; exporting takes much longer than the video itself.",
-              )}
-            </p>
-          )}
-          {ai && (
+          <h3>{t("Otomatik iyileştirme", "Automatic enhancement")}</h3>
+          <p className="note">
+            {!clip || automatic
+              ? t(
+                  "Her sahne için hareket, ayrıntı ve renk otomatik ayarlanır. Üretilen ayrıntılar kaynaktan farklı olabilir.",
+                  "Motion, detail and color are adjusted per scene. Generated details may differ from the source.",
+                )
+              : ai
+                ? t(
+                    "Sahne modelleri eksik. Yerel büyütme modeli kullanılacak.",
+                    "Scene models missing. Using the local upscaler.",
+                  )
+                : t(
+                    "Yapay zekâ kullanılamıyor veya kısa kenar 720 pikseli aşıyor. FFmpeg ile temel düzeltme uygulanacak.",
+                    "AI unavailable or short side above 720 pixels. Using basic FFmpeg correction.",
+                  )}
+          </p>
+          {automatic && (
             <>
-              <small>{t("GÖRÜNÜM", "LOOK")}</small>
-              <div className="sizes looks">
-                {[4, 0, 1, 2, 3].map((x) => (
+              <small>{t("ÇIKTI ÇÖZÜNÜRLÜĞÜ", "OUTPUT RESOLUTION")}</small>
+              <div className="sizes">
+                {[false, true].map((high) => (
                   <button
-                    key={+x}
-                    className={look === x ? "active" : ""}
-                    aria-pressed={look === x}
-                    disabled={
-                      !!busy ||
-                      (x === 4 && !clip?.animation2) ||
-                      (x === 2 && !clip?.detail) ||
-                      (x === 3 && !clip?.animation)
-                    }
+                    key={String(high)}
+                    className={uhd === high ? "active" : ""}
+                    aria-pressed={uhd === high}
+                    disabled={!!busy}
                     onClick={() => {
-                      if (look === x) return;
-                      setLook(x);
-                      show([]);
+                      if (uhd === high) return;
+                      setUhd(high);
                       done(false);
+                      show([]);
+                      setScenes([]);
                     }}
                   >
-                    {x === 4
-                      ? t("Maksimum Kalite", "Maximum Quality")
-                      : x === 3
-                        ? t("Animasyon", "Animation")
-                        : x === 2
-                          ? t("Detay", "Detail")
-                          : x
-                            ? t("Keskin", "Sharp")
-                            : t("Doğal", "Natural")}
+                    {high ? "4K" : "1080p"}
                   </button>
                 ))}
               </div>
-              {look === 4 && (
-                <p className="note">
-                  {t(
-                    "Her sahnede iki modeli karşılaştırır. Hareket, ince çizgiler, renk ve kontrast için ayarları otomatik seçer. Kısa önizlemede seçim değişebilir.",
-                    "Compares two models per scene and adjusts motion, fine lines, color and contrast. A short preview may select a different model.",
-                  )}
-                </p>
-              )}
-              {look === 2 && (
-                <>
-                  <div className="sizes versions">
-                    {[5, 6, 7, 8, 9].map((v) => (
-                      <button
-                        key={String(v)}
-                        className={version === v ? "active" : ""}
-                        aria-pressed={version === v}
-                        disabled={!!busy || (v > 5 && !clip["detail" + v])}
-                        onClick={() => {
-                          if (version === v) return;
-                          setVersion(v);
-                          show([]);
-                          done(false);
-                        }}
-                      >
-                        {t("Detay", "Detail")} {v}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="note">
-                    {version === 9
-                      ? t(
-                          "Deneysel • Yerel GPU ile yavaş çalışır. Üretilen dokular, yüzler ve yazılar gerçeğinden farklı olabilir.",
-                          "Experimental • Slow on local GPU. Generated textures, faces and text may be inaccurate.",
-                        )
-                      : version === 8
-                        ? t(
-                            "Kenar ve yazı ayrıntıları için komşu karelerden yararlanır. Küçük karakterler hatalı olabilir.",
-                            "Uses neighboring frames for edges and lettering. Small characters may be inaccurate.",
-                          )
-                        : version === 7
-                          ? t(
-                              "Hareketli karelerde doku ve yazı ayrıntılarını korumak için eğitildi.",
-                              "Trained to preserve texture and lettering across moving frames.",
-                            )
-                          : version === 6
-                            ? t(
-                                "Yüz, çevre ve yazı modelleri birlikte ince ayarlandı.",
-                                "Face, scene and text models were fine-tuned together.",
-                              )
-                            : t(
-                                "Yüz, çevre ve yazı modelleri ayrı eğitildi.",
-                                "Face, scene and text models were trained separately.",
-                              )}
-                  </p>
-                  {version !== 9 && (
-                    <label className="coreml">
-                      <input
-                        type="checkbox"
-                        checked={accelerate}
-                        disabled={!!busy}
-                        onChange={(e) => {
-                          setAccelerate(e.target.checked);
-                          done(false);
-                        }}
-                      />
-                      {t(
-                        "Dışa aktarırken Core ML kullan (varsa)",
-                        "Use Core ML on export when available",
-                      )}
-                    </label>
-                  )}
-                </>
-              )}
-              {look === 3 && (
-                <div className="sizes">
-                  {[1, 2].map((n) => (
-                    <button
-                      key={n}
-                      disabled={!!busy || (n === 2 && !clip?.animation2)}
-                      aria-pressed={anim === n}
-                      className={anim === n ? "active" : ""}
-                      onClick={() => {
-                        if (n === anim) return;
-                        setAnim(n);
-                        show([]);
-                        done(false);
-                      }}
-                    >
-                      {t("Animasyon", "Animation")} {n}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {selectable && (
-                <div className="sizes">
-                  {[false, true].map((v) => (
-                    <button
-                      key={String(v)}
-                      aria-pressed={uhd === v}
-                      className={uhd === v ? "active" : ""}
-                      disabled={!!busy}
-                      onClick={() => {
-                        if (v === uhd) return;
-                        setUhd(v);
-                        show([]);
-                        done(false);
-                      }}
-                    >
-                      {v ? "4K" : "1080p"}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {look === 3 && (
-                <p className="note">
-                  {anim === 2
-                    ? t(
-                        "ClarityFrame modeli üç kareyi inceleyerek hareket bulanıklığını azaltır. İnce çizgiler değişebilir.",
-                        "ClarityFrame uses three frames to reduce motion blur. Fine lines may change.",
-                      )
-                    : t(
-                        "Hareket yönüne göre bulanıklığı azaltır. Hızlı sahnelerde ince çizgiler değişebilir.",
-                        "Reduces blur along the direction of motion. Fine lines may change in fast scenes.",
-                      )}
-                </p>
-              )}
-              {look === 1 && (
-                <p className="note">
-                  {t(
-                    "Kenarlar daha sert görünür ama sonuç orijinale daha az benzer.",
-                    "Edges look harder, but the result is less like the original.",
-                  )}
-                </p>
-              )}
             </>
           )}
-          <label hidden={ai}>
-            <div className="row">
-              {t("Keskinlik", "Sharpness")}
-              <output>{strength}%</output>
-            </div>
-            <input
-              type="range"
-              value={strength}
-              disabled={!!busy}
-              onChange={(e) => {
-                level(+e.target.value);
-                done(false);
-              }}
-            />
-          </label>
-          <small hidden={ai}>{t("ÇIKTI BOYUTU", "OUTPUT SIZE")}</small>
-          <div className="sizes" hidden={ai}>
-            {[1, 2].map((x) => (
-              <button
-                key={x}
-                className={scale === x ? "active" : ""}
-                disabled={!!busy}
-                onClick={() => {
-                  resize(x);
-                  done(false);
-                }}
-              >
-                {x === 1 ? t("Orijinal", "Original") : "2× Lanczos"}
-              </button>
-            ))}
-          </div>
           <div className="row meta">
             MP4 · H.264
             <span>
               {clip &&
                 (ai
-                  ? (selectable || (look === 2 && version === 9)
-                      ? clip.sizes8[Number(selectable && uhd)]
-                      : clip.fast
-                    ).join(" × ")
+                  ? (automatic ? clip.sizes8[Number(uhd)] : clip.fast).join(
+                      " × ",
+                    )
                   : Math.floor((clip.width * scale) / 2) * 2 +
                     " × " +
                     Math.floor((clip.height * scale) / 2) * 2)}
@@ -517,8 +282,9 @@ function App() {
               {scenes.map((s) => (
                 <p key={s.first}>
                   {t("Kare", "Frame")} {s.first + 1} ·{" "}
-                  {s.model === "anime" ? "AnimeVideo" : t("Doğal", "Natural")}
+                  {s.model === "anime" ? "AnimeVideo" : "ClarityFrame"}
                   <br />
+                  {t("Gürültü tahmini", "Estimated noise")} {s.noise} ·{" "}
                   {t("Kontrast", "Contrast")} +
                   {Math.round((s.contrast - 1) * 100)}% ·{" "}
                   {t("Doygunluk", "Saturation")} +
@@ -539,7 +305,7 @@ function App() {
             >
               {busy === "encode"
                 ? progress + "%"
-                : t("Dışa aktar", "Export video")}{" "}
+                : t("Kaliteyi Artır", "Enhance video")}{" "}
               ↗
             </button>
           )}

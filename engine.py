@@ -218,6 +218,7 @@ def update_time(line):
 D9 = Path(os.environ.get('CF_REAL_ESRGAN') or Path.home() / 'tools/realesrgan').absolute()
 
 
+AUTO_MODEL = HERE / 'models/tek.pt'
 ANIM2_MODEL = HERE / 'models/animasyon2.pt'
 ANIMATIONS = ('animation', 'animation-4k', 'animation2', 'animation2-4k')
 
@@ -239,7 +240,7 @@ def fast_export(path: Path, target: Path, update, sharp=False, *, coreml=True):
     if not fast_size(probe(path)):
         raise ValueError('AI mode unavailable')
     if sharp in MAXIMUM:
-        if not animation_available() or not ANIM2_MODEL.is_file():
+        if not animation_available() or not AUTO_MODEL.is_file():
             raise ValueError('Missing Maximum Quality runtime')
         selections = []
         run([str(FAST_PYTHON), '-m', 'hizli.maximum', str(Path(path).absolute()),
@@ -293,8 +294,10 @@ def fast_frame(path, second, sharp=False):
     ahead = int(sharp in ('detail8', 'detail8-4k'))
     if sharp == 'detail9':
         first, ahead = max(0, last - 2), 2
-    if sharp in ANIMATIONS + MAXIMUM:
+    if sharp in ANIMATIONS:
         first, ahead = max(0, last - 1), 1
+    if sharp in MAXIMUM:
+        first, ahead = max(0, last - 4), 4
     seek = ['-ss', f'{max(0, times[first] - 0.001):.6f}'] if timed else []
     pick = '' if timed else f'select=gte(n\\,{first}),'
     with tempfile.TemporaryDirectory() as folder:

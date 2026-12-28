@@ -67,10 +67,10 @@ Included weights (`models/hizli.pt`, `models/detay5.pt`, `models/detay6.pt`, `mo
 ## Use
 
 1. Drop an MP4, MOV, MKV or AVI file on the page that opens in your browser. The page starts in Turkish and has a language button.
-2. Supported uploads select **AI → Detail**. You can switch to **Natural** or **Sharp**. Larger inputs use **Fast** at native size.
-3. Export, then download the MP4. Keep the terminal open until the download ends.
+2. Choose 1080p or 4K on supported inputs with a short side up to 720 pixels. [Model setup and limits](docs/tek-kalite.md).
+3. Click **Enhance video**, review the scene report and download the MP4.
 
-The output size of the AI mode depends on the short side of your video. Times are for an Apple M2.
+The following M2 timings describe the legacy base model. Automatic processing takes longer.
 
 | Source | Output | Time per frame | One minute at 30 fps |
 |---|---|---|---|
@@ -92,9 +92,9 @@ SSIM by source size, on four validation videos that were shrunk and compressed f
 
 These sources are cleaner than most downloads, so expect less from real ones. Downloaded 720p video has not been measured.
 
-The **Fast** mode reduces noise and sharpens videos of any size. It does not use the model, so it does not need step 3 of the installation or a Mac. `Start.bat` starts it on Windows, but Windows has not been tested.
+The app reports when it falls back to the base upscaler or, if AI is unavailable, FFmpeg.
 
-The output keeps the first video and audio track as H.264 and AAC. Subtitles, extra audio tracks and HDR are not kept.
+Only the first video and optional first audio stream are used. Subtitles, extra tracks and HDR are not retained.
 
 To upscale from the command line:
 
@@ -104,13 +104,7 @@ PYTHONPATH=. ~/tools/clarity-env/bin/python -m hizli.infer input.mp4 output.mp4 
 
 For **Detail 5**, replace `--model models/hizli.pt` with `--model models/detay5.pt --detay`. Set `CF_DETAIL_MODEL` for custom Detail weights in the app. [Training and sources](docs/detail5.md).
 
-For [Detail 7](docs/detail7.md) select AI → Detail → Detail 7, or use `--model models/detay7.pt --detay`. Core ML is enabled by default when available.
-
-[Detail 8](docs/detail8.md) uses adjacent frames and offers 1080p or 4K under AI → Detail. Keep both Detail 7 and 8 weights installed.
-
-**Detail 6** is available under AI → Detail. Detail 5 remains the default. Both use Core ML when available. For the jointly tuned model use `--model models/detay6.pt --detay`. [Training and limitations](docs/detail6.md).
-
-Detail 5 exports can use Core ML on macOS 14+ with MPS and at least 60 frames. Install optional `coremltools==9.0` in the model's Python environment. Missing package or conversion failure falls back to GPU. Uncheck Core ML or pass `--cipsiz` to disable it. Speed depends on hardware.
+Legacy engines are documented in [Detail 6](docs/detail6.md), [Detail 7](docs/detail7.md) and [Detail 8](docs/detail8.md).
 
 Add `--keskin 0.4` for the Sharp look. It accepts 0 to 1.
 
@@ -152,7 +146,7 @@ Detay 9 kısa kenarı 240 pikselden küçük kaynaklarda iki kez 4× üretken b�
 
 ### Animation
 
-Select AI → Animation → 1080p or 4K. Install [Real-ESRGAN NCNN Vulkan](https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan) in `~/tools/realesrgan` or set `CF_REAL_ESRGAN` to the extracted directory. Requires the executable and both `models/realesr-animevideov3-x4` files (.bin and .param). Weights are not bundled.
+Install [Real-ESRGAN NCNN Vulkan](https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan) in `~/tools/realesrgan` or set `CF_REAL_ESRGAN` to the extracted directory. Requires the executable and both `models/realesr-animevideov3-x4` files (.bin and .param). Weights are not bundled.
 
 ClarityFrame uses bidirectional motion checks to limit directional deblurring and contour transfer across cuts and occlusions. It blends the AnimeVideo v3 4× result with 14% of the restored input and scales to the requested output size. Fast motion may still look soft or show inaccurate detail.
 
@@ -160,4 +154,4 @@ ClarityFrame uses bidirectional motion checks to limit directional deblurring an
 
 ### Maximum Quality
 
-Select AI → Maximum Quality. Requires the Animation 2 setup, AnimeVideo v3 and the Natural weights. For each detected shot, Natural and AnimeVideo compete on a detailed crop of up to three frames sampled from the first twelve. Contour agreement, flat-region noise and source fidelity guide selection. The pipeline applies motion deblurring, narrow-stroke enhancement, scene-specific contrast and saturation, and motion-compensated detail stabilization. Review the scene report after export. Short previews may use a different sample. Fast cuts, unreadable symbols and extreme blur remain challenging.
+The automatic pipeline uses models/hizli.pt, models/tek.pt and AnimeVideo v3. For each detected shot, Natural and AnimeVideo compete on a detailed crop of up to three frames sampled from the first twelve. Contour agreement, flat-region noise and source fidelity guide selection. The pipeline applies motion deblurring, narrow-stroke enhancement, scene-specific contrast and saturation, and motion-compensated detail stabilization. Review the scene report after export. Short previews may use a different sample. Fast cuts, unreadable symbols and extreme blur remain challenging.
