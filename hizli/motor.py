@@ -60,7 +60,7 @@ def kur(net, h, w, kare_sayisi, cihaz):
 
 
 @torch.inference_mode()
-def akit(net, tip, kareler, cihaz, keskin, motor):
+def akit(net, tip, kareler, cihaz, keskin, motor, *, cift=False):
     """Büyütülmüş kareleri sırayla verir.
 
     Son katmanlar yalnız kendi karesinin durumuna bakar. Bu yüzden bir önceki karenin son katmanları,
@@ -72,10 +72,11 @@ def akit(net, tip, kareler, cihaz, keskin, motor):
         return sekiz_bit(net.son(x, durum), keskin)
 
     onceki, durum, bekleyen, ilk = None, None, None, True
-    for kare in kareler:
+    for oge in kareler:
+        kare, hazir_akis = oge if cift else (oge, None)
         x = torch.from_numpy(kare).to(cihaz).permute(2, 0, 1)[None].to(tip) / 255
         x = x.contiguous(memory_format=torch.channels_last)
-        akis = torch.from_numpy(akis_bul(kare, onceki)).to(cihaz).permute(2, 0, 1)[None]
+        akis = torch.from_numpy(hazir_akis if hazir_akis is not None else akis_bul(kare, onceki)).to(cihaz).permute(2, 0, 1)[None]
         if durum is None:
             durum = x.new_zeros(1, net.kanal, *x.shape[-2:])
         h = hizala(durum, akis)

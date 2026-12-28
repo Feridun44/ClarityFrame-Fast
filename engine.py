@@ -1,3 +1,4 @@
+from functools import lru_cache
 import json
 import math
 import os
@@ -14,7 +15,12 @@ FF = ['ffmpeg', '-nostdin', '-v', 'error', '-protocol_whitelist', 'file',
 HERE = Path(__file__).resolve().parent
 FAST_PYTHON = Path(os.environ.get('CF_FAST_PYTHON') or Path.home() / 'tools/clarity-env/bin/python')
 FAST_MODEL = Path(os.environ.get('CF_FAST_MODEL') or HERE / 'models/hizli.pt').absolute()
-FAST_PLATFORM = sys.platform == 'darwin'  # Runs on the Apple GPU.
+FAST_DEVICE = os.environ.get('CF_FAST_DEVICE', 'mps').strip().lower()
+FAST_PLATFORM = sys.platform == 'darwin'
+FAST_FP16 = os.environ.get('CF_FAST_FP16') == '1'
+FAST_BIDIRECTIONAL = os.environ.get('CF_FAST_BIDIRECTIONAL') == '1'
+FAST_MOTION = os.environ.get('CF_FAST_MOTION') == '1'
+FAST_FACE_MODEL = os.environ.get('CF_FAST_FACE_MODEL')
 FAST_CONTEXT = 9  # Earlier frames the preview feeds the model, which carries detail over time.
 
 
@@ -180,9 +186,28 @@ def model_output(width, height):
     return tuple(side * 3 for side in size)
 
 
+@lru_cache(maxsize=1)
+def cuda_available(python, device):
+    """Check the model interpreter once, without importing torch into the server."""
+    try:
+        result = subprocess.run(
+            [str(python), '-c', 'from hizli.infer import cihaz_tipi; import sys; cihaz_tipi(sys.argv[1])', device],
+            cwd=HERE, timeout=30, stdout=subprocess.DEVNULL, check=False)
+        return result.returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 def fast_size(info):
     """Output size of the AI mode, or None when it cannot run or would lose detail."""
-    if not (FAST_PLATFORM and FAST_PYTHON.is_file() and FAST_MODEL.is_file()):
+    if not (FAST_PYTHON.is_file() and FAST_MODEL.is_file()):
+        return None
+    if FAST_DEVICE == 'mps':
+        if not FAST_PLATFORM:
+            return None
+    elif not (FAST_DEVICE == 'cuda' or FAST_DEVICE.startswith('cuda:')):
+        return None
+    elif not cuda_available(FAST_PYTHON, FAST_DEVICE):
         return None
     if min(info['width'], info['height']) > 720:
         return None
@@ -208,11 +233,18 @@ def update_time(line):
     return None
 
 
-def fast_export(path: Path, target: Path, update, sharp=False):
+def fast_export(path: Path, target: Path, update, sharp=False, *, preview=False, preview_index=None):
     if not fast_size(probe(path)):
         raise ValueError('AI mode unavailable')
     run([str(FAST_PYTHON), '-m', 'hizli.infer', str(Path(path).absolute()), str(Path(target).absolute()),
-         '--model', str(FAST_MODEL)] + (['--keskin', '0.4'] if sharp else []), update, cwd=HERE)
+         '--model', str(FAST_MODEL), '--cihaz', FAST_DEVICE]
+        + (['--fp16'] if FAST_FP16 and FAST_DEVICE != 'mps' else [])
+        + (['--yuz-modeli', str(Path(FAST_FACE_MODEL).expanduser().absolute())] if FAST_FACE_MODEL else [])
+        + (['--hareket'] if FAST_MOTION else [])
+        + (['--cift-yon'] if FAST_BIDIRECTIONAL else [])
+        + (['--onizleme'] if preview else [])
+        + (['--hedef', str(preview_index)] if preview and preview_index is not None else [])
+        + (['--keskin', '0.4'] if sharp else []), update, cwd=HERE)
 
 
 def fast_frame(path, second, sharp=False):
@@ -226,16 +258,18 @@ def fast_frame(path, second, sharp=False):
         second = last_frame_time(path)
     last = frame_at(times, second)
     first = max(0, last - FAST_CONTEXT)
+    future = int(FAST_BIDIRECTIONAL and last + 1 < len(times))
     seek = ['-ss', f'{max(0, times[first] - 0.001):.6f}'] if timed else []
     pick = '' if timed else f'select=gte(n\\,{first}),'
     with tempfile.TemporaryDirectory() as folder:
         part, big = Path(folder) / 'part.mkv', Path(folder) / 'big.mp4'
         # The model sees the frames one after another, so their real spacing does not matter here.
         subprocess.run(FF + seek + ['-i', str(path), '-map', '0:V:0',
-            '-vf', pick + 'settb=1/30,setpts=N,fps=30', '-frames:v', str(last - first + 1),
+            '-vf', pick + 'settb=1/30,setpts=N,fps=30', '-frames:v', str(last - first + 1 + future),
             '-c:v', 'libx264', '-qp', '0', '-preset', 'ultrafast', str(part)], check=True, timeout=60)
-        fast_export(part, big, lambda seconds: None, sharp)
-        return still(['-i', str(big)], "reverse,scale='min(iw,1600)':-2")
+        fast_export(part, big, lambda seconds: None, sharp, preview=True,
+                    preview_index=last - first if future else None)
+        return still(['-i', str(big)], "scale='min(iw,1600)':-2")
 
 
 def export(path: Path, target: Path, strength, scale, update):

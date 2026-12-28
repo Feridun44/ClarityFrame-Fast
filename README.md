@@ -2,7 +2,7 @@
 
 English | [Türkçe](README.tr.md)
 
-ClarityFrame upscales low quality video to 1080p, and 720p video to 4K, on your own Mac. It uses a small model trained for this project, and your video never leaves the computer.
+ClarityFrame upscales low quality video to 1080p, and 720p video to 4K, on your own computer. It uses a small model trained for this project, and your video never leaves the computer.
 
 ![Enlarged source, ClarityFrame natural, ClarityFrame sharp and the original for 240p, 360p, 480p and 720p input](docs/comparison.jpg)
 
@@ -32,7 +32,26 @@ On an Apple M2, ClarityFrame takes about 0.2 seconds per frame for 360p video. r
 
 ## Install
 
-The AI mode needs a Mac with Apple silicon. You also need [Homebrew](https://brew.sh).
+### NVIDIA CUDA (experimental)
+
+On Linux, install an NVIDIA driver, FFmpeg, Node, and a Python environment with CUDA-enabled PyTorch, NumPy and opencv-python-headless. Activate that environment in the project directory. The first two commands check the hardware. The model test skips on hosts without CUDA.
+
+```bash
+python -c "from hizli.infer import cihaz_tipi; print(cihaz_tipi('cuda'))"
+python -m unittest discover -s hizli/tests -p test_cuda.py -v
+npm ci && npm run build
+CF_FAST_DEVICE=cuda CF_FAST_PYTHON="$(command -v python)" python server.py
+```
+
+Use e.g. `CF_FAST_DEVICE=cuda:0` to select a GPU. NVIDIA defaults to FP32. To try FP16, restart with `CF_FAST_FP16=1` alongside the same environment variables. Physical NVIDIA hardware remains unverified. Optical flow and encoding stay on CPU. Run the benchmark with and without `--fp16`. Each run checks serial and parallel outputs within one precision, not equality across precisions.
+
+```bash
+python -m hizli.kiyas input.mp4 --cihaz cuda --tekrar 3
+```
+
+### Mac (Apple silicon)
+
+Install [Homebrew](https://brew.sh).
 
 1. Install the tools:
 
