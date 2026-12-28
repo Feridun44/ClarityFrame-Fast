@@ -274,3 +274,8 @@ p[role] {
   grid-template-columns: 1fr 1fr;
   margin: 8px 0;
 }
+
+.sizes.looks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}

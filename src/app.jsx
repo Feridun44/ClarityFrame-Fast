@@ -26,10 +26,11 @@ function App() {
   const input = useRef(null);
   const ai = mode === "fast";
   const short = clip?.fast && Math.min(...clip.fast);
+  const selectable = look === 3 || (look === 2 && version === 8);
   const target =
     look === 2 && version === 9
       ? "1080p"
-      : look === 2 && version === 8
+      : selectable
         ? uhd
           ? "4K"
           : "1080p"
@@ -43,7 +44,9 @@ function App() {
       look +
       (look === 2
         ? "&v=" + version + (version === 8 && uhd ? "&uhd=1" : "")
-        : "")
+        : look === 3 && uhd
+          ? "&uhd=1"
+          : "")
     : "s=" + strength + "&x=" + scale;
   async function post(route, body) {
     const response = await fetch(route, { method: "POST", body });
@@ -288,13 +291,17 @@ function App() {
           {ai && (
             <>
               <small>{t("GÖRÜNÜM", "LOOK")}</small>
-              <div className="sizes">
-                {[0, 1, 2].map((x) => (
+              <div className="sizes looks">
+                {[0, 1, 2, 3].map((x) => (
                   <button
                     key={+x}
                     className={look === x ? "active" : ""}
                     aria-pressed={look === x}
-                    disabled={!!busy || (x === 2 && !clip?.detail)}
+                    disabled={
+                      !!busy ||
+                      (x === 2 && !clip?.detail) ||
+                      (x === 3 && !clip?.animation)
+                    }
                     onClick={() => {
                       if (look === x) return;
                       setLook(x);
@@ -302,11 +309,13 @@ function App() {
                       done(false);
                     }}
                   >
-                    {x === 2
-                      ? t("Detay", "Detail")
-                      : x
-                        ? t("Keskin", "Sharp")
-                        : t("Doğal", "Natural")}
+                    {x === 3
+                      ? t("Animasyon", "Animation")
+                      : x === 2
+                        ? t("Detay", "Detail")
+                        : x
+                          ? t("Keskin", "Sharp")
+                          : t("Doğal", "Natural")}
                   </button>
                 ))}
               </div>
@@ -330,26 +339,6 @@ function App() {
                       </button>
                     ))}
                   </div>
-                  {version === 8 && (
-                    <div className="sizes">
-                      {[false, true].map((v) => (
-                        <button
-                          key={String(v)}
-                          aria-pressed={uhd === v}
-                          className={uhd === v ? "active" : ""}
-                          disabled={!!busy}
-                          onClick={() => {
-                            if (v === uhd) return;
-                            setUhd(v);
-                            show([]);
-                            done(false);
-                          }}
-                        >
-                          {v ? "4K" : "1080p"}
-                        </button>
-                      ))}
-                    </div>
-                  )}
                   <p className="note">
                     {version === 9
                       ? t(
@@ -394,6 +383,34 @@ function App() {
                     </label>
                   )}
                 </>
+              )}
+              {selectable && (
+                <div className="sizes">
+                  {[false, true].map((v) => (
+                    <button
+                      key={String(v)}
+                      aria-pressed={uhd === v}
+                      className={uhd === v ? "active" : ""}
+                      disabled={!!busy}
+                      onClick={() => {
+                        if (v === uhd) return;
+                        setUhd(v);
+                        show([]);
+                        done(false);
+                      }}
+                    >
+                      {v ? "4K" : "1080p"}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {look === 3 && (
+                <p className="note">
+                  {t(
+                    "Hareket yönüne göre bulanıklığı azaltır. Hızlı sahnelerde ince çizgiler değişebilir.",
+                    "Reduces blur along the direction of motion. Fine lines may change in fast scenes.",
+                  )}
+                </p>
               )}
               {look === 1 && (
                 <p className="note">
@@ -441,8 +458,8 @@ function App() {
             <span>
               {clip &&
                 (ai
-                  ? (look === 2 && version >= 8
-                      ? clip.sizes8[Number(version === 8 && uhd)]
+                  ? (selectable || (look === 2 && version === 9)
+                      ? clip.sizes8[Number(selectable && uhd)]
                       : clip.fast
                     ).join(" × ")
                   : Math.floor((clip.width * scale) / 2) * 2 +

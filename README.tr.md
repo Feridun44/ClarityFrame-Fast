@@ -143,3 +143,9 @@ Kıyas görseli şu videolardan kırpılıp boyutlandırılarak, sıkıştırıl
 - 240p ve 360p satırları: [蒲台島天后廟20201019](https://commons.wikimedia.org/wiki/File%3A%E8%92%B2%E5%8F%B0%E5%B3%B6%E5%A4%A9%E5%90%8E%E5%BB%9F20201019.webm), Bert Brothers, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 - 480p satırı: [Naturschutzgebiet Riedensee lub 2025-02-14 mov01](https://commons.wikimedia.org/wiki/File%3ANaturschutzgebiet_Riedensee_lub_2025-02-14_mov01.webm), Lukas Beck, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - 720p satırı: [Crimea Mountains Russia - 4K Video](https://commons.wikimedia.org/wiki/File%3ACrimea_Mountains_Russia_-_4K_Video.webm), The View, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+
+### Animasyon
+
+Yapay zekâ bölümünde **Animasyon** seçeneğini açıp 1080p veya 4K seçin. Mac için [Real-ESRGAN NCNN Vulkan](https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan) paketini `~/tools/realesrgan` içine açın veya `CF_REAL_ESRGAN` ile paket klasörünü belirtin. Çalıştırılabilir `realesrgan-ncnn-vulkan` ve `models/realesr-animevideov3-x4.bin` ile aynı adlı .param dosyası gerekir. Model uygulamayla dağıtılmaz.
+
+ClarityFrame, önceki ve sonraki kareye doğru hareketi ölçer. İleri ve geri eşleşmeler tutarlıysa hareket yönündeki bulanıklığı azaltır ve komşudaki daha net çizgilerin bir bölümünü aktarır. Sahne geçişlerinde ve örtülen bölgelerde katkıyı sınırlar. AnimeVideo v3 ile 4× büyütülen görüntüyü %14 kaynakla birleştirir ve çıkış boyutuna ölçekler. Hareket bulanıklığı tamamen giderilemeyebilir. Üretilen ince ayrıntılar değişebilir.

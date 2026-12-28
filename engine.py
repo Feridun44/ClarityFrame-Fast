@@ -215,6 +215,11 @@ def update_time(line):
 D9 = Path(os.environ.get('CF_REAL_ESRGAN') or Path.home() / 'tools/realesrgan').absolute()
 
 
+def animation_available():
+    return os.access(D9 / 'realesrgan-ncnn-vulkan', os.X_OK) and all(
+        (D9 / 'models' / ('realesr-animevideov3-x4.' + ext)).is_file() for ext in ('param', 'bin'))
+
+
 def detail9_available():
     return os.access(D9 / 'realesrgan-ncnn-vulkan', os.X_OK) and all(
         (D9 / 'models' / ('realesrgan-x4plus.' + ext)).is_file() for ext in ('param', 'bin'))
@@ -223,6 +228,12 @@ def detail9_available():
 def fast_export(path: Path, target: Path, update, sharp=False, *, coreml=True):
     if not fast_size(probe(path)):
         raise ValueError('AI mode unavailable')
+    if sharp in ('animation', 'animation-4k'):
+        if not animation_available():
+            raise ValueError('Missing AnimeVideo v3 runtime')
+        return run([str(FAST_PYTHON), '-m', 'hizli.animation', str(Path(path).absolute()),
+                    str(Path(target).absolute()), '2160' if sharp == 'animation-4k' else '1080'],
+                   update, cwd=HERE)
     if sharp == 'detail9':
         if not detail9_available():
             raise ValueError('Missing Detail 9 runtime')
@@ -260,6 +271,8 @@ def fast_frame(path, second, sharp=False):
     ahead = int(sharp in ('detail8', 'detail8-4k'))
     if sharp == 'detail9':
         first, ahead = max(0, last - 2), 2
+    if sharp in ('animation', 'animation-4k'):
+        first, ahead = max(0, last - 1), 1
     seek = ['-ss', f'{max(0, times[first] - 0.001):.6f}'] if timed else []
     pick = '' if timed else f'select=gte(n\\,{first}),'
     with tempfile.TemporaryDirectory() as folder:

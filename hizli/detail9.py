@@ -10,7 +10,7 @@ import numpy as np
 from engine import D9, FF, probe, resized
 
 
-def gan(images):
+def gan(images, model='realesrgan-x4plus'):
     """Bound on-disk intermediates to one small batch."""
     with tempfile.TemporaryDirectory() as folder:
         src, dst = Path(folder) / 'in', Path(folder) / 'out'
@@ -20,7 +20,7 @@ def gan(images):
             if not cv.imwrite(str(src / f'{i}.png'), image):
                 raise OSError('Cannot write frame')
         subprocess.run([str(D9 / 'realesrgan-ncnn-vulkan'), '-i', str(src), '-o', str(dst),
-                        '-m', str(D9 / 'models'), '-n', 'realesrgan-x4plus', '-s', '4',
+                        '-m', str(D9 / 'models'), '-n', model, '-s', '4',
                         '-t', '256', '-j', '1:1:1', '-f', 'png'], check=True, stderr=subprocess.PIPE)
         for i, image in enumerate(images):
             out = cv.imread(str(dst / f'{i}.png'))
