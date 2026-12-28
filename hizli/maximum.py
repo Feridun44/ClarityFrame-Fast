@@ -241,7 +241,11 @@ def render_scene(frames,model,net,dtype):
                 yield finish(low,high)
 
 
-def maximum(images, *, texture=False):
+def maximum(images, *, texture=False, peak=False, local_peak=False):
+    peak = peak or local_peak
+    if peak:
+        from hizli.peak import transfer, learned
+        weights = learned(local_peak)
     net,dtype = yukle(FAST_MODEL,'mps')
     detail = load_texture(TEXTURE_MODEL, "mps") if texture and TEXTURE_MODEL.is_file() else None
     index = 0
@@ -251,8 +255,12 @@ def maximum(images, *, texture=False):
         settings = choose(samples,net,dtype)
         # Preserve original color instead of amplifying contrast before reconstruction.
         settings.update(contrast=1., saturation=1., texture=detail is not None)
+        if peak:
+            settings['peak'] = 'local' if local_peak else 'global'
         print('scene='+json.dumps(dict(first=index,**settings)),flush=True)
         source = chain(samples,raw)
+        if peak:
+            source = transfer(source, weights)
         if detail is not None:
             source, guide = tee(source)
         frames = corrected(source,settings)
