@@ -28,3 +28,15 @@ python -m hizli.train_anim2 clips --initial models/tek.pt --out ikinci.pt --step
 Bu değerler sentetik bulanıklık eklenmiş doğrulama parçalarına aittir. Aynı filmlerden farklı klipler kullanılır. Sonuçlar bağımsız gerçek video başarısını ölçmez. İkinci komut daha fazla kırpma dener, doğrulama verisini aynı tutar. Adaylar otomatik olarak uygulamadaki ağırlıkların üzerine yazılmaz.
 
 İkinci eğitim havuzunda 17.561 eğitim parçası vardır. Bu parçalara sekiz yön dönüşümü uygulanabilir. 140.488 olası görünüm birbirinden bağımsız kaynaklar değildir. 800 adımda yerine koyarak 9.600 örnek çekilir. Tüm olası dönüşümlerin işlendiği varsayılmamalıdır.
+
+### Aday seçimi
+
+İkinci turda 600. adımda doğrulama kaybı 0,29537 ve PSNR kazancı 0,498 dB oldu. Ayrı bir stres testinde 128 yeni çizgi ve daire deseni, 409 rastgelelik tohumu ve eğitimdeki pozlama simülatörü kullanıldı. Aşağıdaki kazançlar bu testteki bozuk girdiye göredir.
+
+| Ağırlık | Kayıp ↓ | PSNR kazancı ↑ |
+|---|---:|---:|
+| Animasyon 2 | 0,140003 | 1,244 dB |
+| İlk tur, adım 800 | 0,139408 | 1,261 dB |
+| İkinci tur, adım 600 | 0,140068 | 1,241 dB |
+
+İkinci adayın bu testteki kaybı arttığı için uygulama ilk turdaki ağırlıkları kullanır. Bu sentetik kontrol gerçek kamera hareketini veya yüz ayrıntılarını temsil etmez.
