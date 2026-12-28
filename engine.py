@@ -1,3 +1,4 @@
+from functools import lru_cache
 import json
 import math
 import os
@@ -14,7 +15,9 @@ FF = ['ffmpeg', '-nostdin', '-v', 'error', '-protocol_whitelist', 'file',
 HERE = Path(__file__).resolve().parent
 FAST_PYTHON = Path(os.environ.get('CF_FAST_PYTHON') or Path.home() / 'tools/clarity-env/bin/python')
 FAST_MODEL = Path(os.environ.get('CF_FAST_MODEL') or HERE / 'models/hizli.pt').absolute()
-FAST_PLATFORM = sys.platform == 'darwin'  # Runs on the Apple GPU.
+FAST_DEVICE = os.environ.get('CF_FAST_DEVICE', 'mps').strip().lower()
+FAST_PLATFORM = sys.platform == 'darwin'
+FAST_FP16 = os.environ.get('CF_FAST_FP16') == '1'
 FAST_CONTEXT = 9  # Earlier frames the preview feeds the model, which carries detail over time.
 
 
@@ -180,9 +183,28 @@ def model_output(width, height):
     return tuple(side * 3 for side in size)
 
 
+@lru_cache(maxsize=1)
+def cuda_available(python, device):
+    """Check the model interpreter once, without importing torch into the server."""
+    try:
+        result = subprocess.run(
+            [str(python), '-c', 'from hizli.infer import cihaz_tipi; import sys; cihaz_tipi(sys.argv[1])', device],
+            cwd=HERE, timeout=30, stdout=subprocess.DEVNULL, check=False)
+        return result.returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 def fast_size(info):
     """Output size of the AI mode, or None when it cannot run or would lose detail."""
-    if not (FAST_PLATFORM and FAST_PYTHON.is_file() and FAST_MODEL.is_file()):
+    if not (FAST_PYTHON.is_file() and FAST_MODEL.is_file()):
+        return None
+    if FAST_DEVICE == 'mps':
+        if not FAST_PLATFORM:
+            return None
+    elif not (FAST_DEVICE == 'cuda' or FAST_DEVICE.startswith('cuda:')):
+        return None
+    elif not cuda_available(FAST_PYTHON, FAST_DEVICE):
         return None
     if min(info['width'], info['height']) > 720:
         return None
@@ -212,7 +234,9 @@ def fast_export(path: Path, target: Path, update, sharp=False, *, preview=False)
     if not fast_size(probe(path)):
         raise ValueError('AI mode unavailable')
     run([str(FAST_PYTHON), '-m', 'hizli.infer', str(Path(path).absolute()), str(Path(target).absolute()),
-         '--model', str(FAST_MODEL)] + (['--onizleme'] if preview else [])
+         '--model', str(FAST_MODEL), '--cihaz', FAST_DEVICE]
+        + (['--fp16'] if FAST_FP16 and FAST_DEVICE != 'mps' else [])
+        + (['--onizleme'] if preview else [])
         + (['--keskin', '0.4'] if sharp else []), update, cwd=HERE)
 
 
