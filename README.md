@@ -157,3 +157,7 @@ Select AI → Animation → 1080p or 4K. Install [Real-ESRGAN NCNN Vulkan](https
 ClarityFrame uses bidirectional motion checks to limit directional deblurring and contour transfer across cuts and occlusions. It blends the AnimeVideo v3 4× result with 14% of the restored input and scales to the requested output size. Fast motion may still look soft or show inaccurate detail.
 
 [Animation 2 training and dataset credits](docs/animasyon2.md)
+
+### Maximum Quality
+
+Select AI → Maximum Quality. Requires the Animation 2 setup, AnimeVideo v3 and the Natural weights. For each detected shot, Natural and AnimeVideo compete on a detailed crop of up to three frames sampled from the first twelve. Contour agreement, flat-region noise and source fidelity guide selection. The pipeline applies motion deblurring, narrow-stroke enhancement, scene-specific contrast and saturation, and motion-compensated detail stabilization. Review the scene report after export. Short previews may use a different sample. Fast cuts, unreadable symbols and extreme blur remain challenging.

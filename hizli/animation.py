@@ -88,7 +88,7 @@ def upscale(images, weights=None):
             yield cv.addWeighted(mix, 1.24, cv.GaussianBlur(mix, (0, 0), 1.65), -.24, 0)
 
 
-def export(source, target, goal, second=None, weights=None):
+def export(source, target, goal, second=None, weights=None, auto=False):
     from hizli.infer import akislar
     meta = probe(source)
     w, h = meta['width'], meta['height']
@@ -117,7 +117,12 @@ def export(source, target, goal, second=None, weights=None):
     with subprocess.Popen(read, stdout=subprocess.PIPE) as r, subprocess.Popen(write, stdin=subprocess.PIPE) as writer:
         raw = iter(lambda: r.stdout.read(w*h*3), b'')
         images = (np.frombuffer(buf, np.uint8).reshape(h, w, 3) for buf in raw)
-        for i, frame in enumerate(upscale(images, weights), 1):
+        if auto:
+            from hizli.maximum import maximum
+            frames = maximum(images)
+        else:
+            frames = upscale(images, weights)
+        for i, frame in enumerate(frames, 1):
             writer.stdin.write(frame.tobytes())
             print(f'sure={i/rate}', flush=True)
         writer.stdin.close()

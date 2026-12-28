@@ -24,10 +24,11 @@ function App() {
     [ready, done] = useState(false);
   const [progress, report] = useState(0),
     [drag, highlight] = useState(false);
+  const [scenes, setScenes] = useState([]);
   const input = useRef(null);
   const ai = mode === "fast";
   const short = clip?.fast && Math.min(...clip.fast);
-  const selectable = look === 3 || (look === 2 && version === 8);
+  const selectable = look === 4 || look === 3 || (look === 2 && version === 8);
   const target =
     look === 2 && version === 9
       ? "1080p"
@@ -47,7 +48,9 @@ function App() {
         ? "&v=" + version + (version === 8 && uhd ? "&uhd=1" : "")
         : look === 3
           ? "&v=" + anim + (uhd ? "&uhd=1" : "")
-          : "")
+          : look === 4 && uhd
+            ? "&uhd=1"
+            : "")
     : "s=" + strength + "&x=" + scale;
   async function post(route, body) {
     const response = await fetch(route, { method: "POST", body });
@@ -122,11 +125,12 @@ function App() {
       600,
     );
     try {
-      await post(
+      const result = await post(
         "export?" +
           options +
           (ai && look === 2 && version !== 9 && !accelerate ? "&coreml=0" : ""),
       );
+      setScenes(result.scenes || []);
       done(true);
     } catch {
       fail(true);
@@ -294,13 +298,14 @@ function App() {
             <>
               <small>{t("GÖRÜNÜM", "LOOK")}</small>
               <div className="sizes looks">
-                {[0, 1, 2, 3].map((x) => (
+                {[4, 0, 1, 2, 3].map((x) => (
                   <button
                     key={+x}
                     className={look === x ? "active" : ""}
                     aria-pressed={look === x}
                     disabled={
                       !!busy ||
+                      (x === 4 && !clip?.animation2) ||
                       (x === 2 && !clip?.detail) ||
                       (x === 3 && !clip?.animation)
                     }
@@ -311,16 +316,26 @@ function App() {
                       done(false);
                     }}
                   >
-                    {x === 3
-                      ? t("Animasyon", "Animation")
-                      : x === 2
-                        ? t("Detay", "Detail")
-                        : x
-                          ? t("Keskin", "Sharp")
-                          : t("Doğal", "Natural")}
+                    {x === 4
+                      ? t("Maksimum Kalite", "Maximum Quality")
+                      : x === 3
+                        ? t("Animasyon", "Animation")
+                        : x === 2
+                          ? t("Detay", "Detail")
+                          : x
+                            ? t("Keskin", "Sharp")
+                            : t("Doğal", "Natural")}
                   </button>
                 ))}
               </div>
+              {look === 4 && (
+                <p className="note">
+                  {t(
+                    "Her sahnede iki modeli karşılaştırır. Hareket, ince çizgiler, renk ve kontrast için ayarları otomatik seçer. Kısa önizlemede seçim değişebilir.",
+                    "Compares two models per scene and adjusts motion, fine lines, color and contrast. A short preview may select a different model.",
+                  )}
+                </p>
+              )}
               {look === 2 && (
                 <>
                   <div className="sizes versions">
@@ -494,6 +509,24 @@ function App() {
                     Math.floor((clip.height * scale) / 2) * 2)}
             </span>
           </div>
+          {ready && scenes.length > 0 && (
+            <details className="selection">
+              <summary>
+                {t("Sahne raporu", "Scene report")} · {scenes.length}
+              </summary>
+              {scenes.map((s) => (
+                <p key={s.first}>
+                  {t("Kare", "Frame")} {s.first + 1} ·{" "}
+                  {s.model === "anime" ? "AnimeVideo" : t("Doğal", "Natural")}
+                  <br />
+                  {t("Kontrast", "Contrast")} +
+                  {Math.round((s.contrast - 1) * 100)}% ·{" "}
+                  {t("Doygunluk", "Saturation")} +
+                  {Math.round((s.saturation - 1) * 100)}%
+                </p>
+              ))}
+            </details>
+          )}
           {ready ? (
             <a className="primary" href="result" download>
               {t("MP4 indir", "Download MP4")} ↓

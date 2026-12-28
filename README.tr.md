@@ -151,3 +151,11 @@ Yapay zekâ bölümünde **Animasyon** seçeneğini açıp 1080p veya 4K seçin.
 ClarityFrame, önceki ve sonraki kareye doğru hareketi ölçer. İleri ve geri eşleşmeler tutarlıysa hareket yönündeki bulanıklığı azaltır ve komşudaki daha net çizgilerin bir bölümünü aktarır. Sahne geçişlerinde ve örtülen bölgelerde katkıyı sınırlar. AnimeVideo v3 ile 4× büyütülen görüntüyü %14 kaynakla birleştirir ve çıkış boyutuna ölçekler. Hareket bulanıklığı tamamen giderilemeyebilir. Üretilen ince ayrıntılar değişebilir.
 
 [Animasyon 2 eğitimi ve veri lisansları](docs/animasyon2.md)
+
+### Maksimum Kalite
+
+Yapay zekâ bölümünde Maksimum Kalite'yi seçin. Animasyon 2 ve AnimeVideo v3 kurulumu ile Doğal modelinin ağırlıkları gerekir. İşlem 720p ve altındaki kaynaklarda yerel çalışır. 1080p veya 4K kısa kenar hedefidir.
+
+Her kare renk ve görüntü değişimine göre kesme denetiminden geçer. Bölümün ilk 12 karesinden en fazla üçünde, aynı ayrıntılı alanda Doğal ve AnimeVideo karşılaştırılır. Puanlama çizgi karşılığı, gürültü, durağan alan değişimi ve kaynakla uyuma dayanır. En yüksek puanlı model ve renk ayarları bölüm boyunca korunur. Hareket düzeltmesi üç kare kullanır. Dar çizgiler yerel kontrastla belirginleştirilir. Büyütme sonrasında hareket eşleşmesine göre önceki karedeki ayrıntıdan yararlanılır.
+
+Sahne raporu dışa aktarmadan sonra görüntülenir. Kısa önizleme farklı bir örnekten karar verebilir. Kesme algısı hızlı kamera hareketlerini veya ışık patlamalarını sahne geçişi sayabilir. Maksimum Kalite bir otomatik seçim modudur. Yazı tanıma yapmaz, eksik karakterleri doğrulayamaz ve tüm hareket izlerini gideremez.

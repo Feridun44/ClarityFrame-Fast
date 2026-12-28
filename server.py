@@ -53,6 +53,8 @@ class Handler(BaseHTTPRequestHandler):
         route = url.path.split('/', 2)[2]
         params = parse_qs(url.query)
         sharp = params.get('k') == ['1']
+        if params.get('k') == ['4']:
+            sharp = 'maximum-4k' if params.get('uhd') == ['1'] else 'maximum'
         if params.get('k') == ['3']:
             sharp = 'animation2' if params.get('v') == ['2'] else 'animation'
             if params.get('uhd') == ['1']:
@@ -138,18 +140,21 @@ class Handler(BaseHTTPRequestHandler):
             global progress
             progress = min(99, int(100 * seconds / duration))
 
+        result = True
         temp = target.with_name('processing.mp4')
         temp.unlink(missing_ok=True)
         if params.get('m') == ['fast']:
             if sharp in ('detail', 'detail6', 'detail7', 'detail8', 'detail8-4k') and params.get('coreml') == ['0']:
                 engine.fast_export(source, temp, update, sharp, coreml=False)
             else:
-                engine.fast_export(source, temp, update, sharp)
+                selections = engine.fast_export(source, temp, update, sharp)
+                if sharp in engine.MAXIMUM:
+                    result = dict(scenes=selections)
         else:
             engine.export(source, temp, int(params['s'][0]), int(params['x'][0]), update)
         temp.replace(target)
         progress = 100
-        self.reply(True)
+        self.reply(result)
 
 
 if __name__ == '__main__':

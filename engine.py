@@ -193,9 +193,12 @@ def fast_size(info):
     return model_output(info['width'], info['height'])
 
 
-def run(command, update, **options):
+def run(command, update, *, selections=None, **options):
     with subprocess.Popen(command, stdout=subprocess.PIPE, text=True, **options) as process:
         for line in process.stdout:
+            if selections is not None and line.startswith('scene='):
+                selections.append(json.loads(line[6:]))
+                continue
             seconds = update_time(line)
             if seconds is not None:
                 update(seconds)
@@ -219,6 +222,9 @@ ANIM2_MODEL = HERE / 'models/animasyon2.pt'
 ANIMATIONS = ('animation', 'animation-4k', 'animation2', 'animation2-4k')
 
 
+MAXIMUM = ('maximum', 'maximum-4k')
+
+
 def animation_available():
     return os.access(D9 / 'realesrgan-ncnn-vulkan', os.X_OK) and all(
         (D9 / 'models' / ('realesr-animevideov3-x4.' + ext)).is_file() for ext in ('param', 'bin'))
@@ -232,6 +238,14 @@ def detail9_available():
 def fast_export(path: Path, target: Path, update, sharp=False, *, coreml=True):
     if not fast_size(probe(path)):
         raise ValueError('AI mode unavailable')
+    if sharp in MAXIMUM:
+        if not animation_available() or not ANIM2_MODEL.is_file():
+            raise ValueError('Missing Maximum Quality runtime')
+        selections = []
+        run([str(FAST_PYTHON), '-m', 'hizli.maximum', str(Path(path).absolute()),
+             str(Path(target).absolute()), '2160' if sharp.endswith('-4k') else '1080'],
+            update, cwd=HERE, selections=selections)
+        return selections
     if sharp in ANIMATIONS:
         if not animation_available():
             raise ValueError('Missing AnimeVideo v3 runtime')
@@ -279,7 +293,7 @@ def fast_frame(path, second, sharp=False):
     ahead = int(sharp in ('detail8', 'detail8-4k'))
     if sharp == 'detail9':
         first, ahead = max(0, last - 2), 2
-    if sharp in ANIMATIONS:
+    if sharp in ANIMATIONS + MAXIMUM:
         first, ahead = max(0, last - 1), 1
     seek = ['-ss', f'{max(0, times[first] - 0.001):.6f}'] if timed else []
     pick = '' if timed else f'select=gte(n\\,{first}),'

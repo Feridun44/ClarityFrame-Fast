@@ -279,3 +279,19 @@ p[role] {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+
+.sizes.looks button:first-child {
+  grid-column: 1 / -1;
+}
+.selection {
+  font-size: 13px;
+  max-height: 190px;
+  overflow: auto;
+  margin-bottom: 14px;
+}
+.selection summary {
+  cursor: pointer;
+}
+.selection p {
+  line-height: 1.6;
+}
