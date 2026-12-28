@@ -186,3 +186,17 @@ AI önizlemesi ve dışa aktarma için geçerlidir. Komut satırında `python -m
 Her kare için bir önceki ve bir sonraki ham kare hizalanır. İleri ve geri hareket birbirini doğrulamıyorsa, renk farkı büyükse veya görüntü sınırı aşılırsa ilgili komşu katkısı sıfırlanır. Algılanan sahne değişimlerinde ağın geçmişi sıfırlanır. İlk ve son karede yalnız mevcut komşu kullanılır. Optik akış CPU üzerinde ek işlem gerektirir. Ağ tek yönde bir kez çalışır ve ağırlıkları değişmez.
 
 Üç ek paketin her birinde beş profilin her birinden `change` değerine göre ikinci sıradaki klip seçildi. İlk sıradaki klipler ayarlama için kullanıldı. Modelin 96×96 girdiden ürettiği 12 RGB kare, 288×288 hedefle kodlama öncesinde karşılaştırıldı. CPU üzerinde klip başına PSNR farkı ortalama +0,023 dB oldu. Dört ondalık basamakta 8 artış, 5 eşit sonuç ve 2 düşüş ölçüldü. Bu küçük kontrol grubu gelecekteki eğitim havuzundandır. Uzun videolarda titreme veya hız iyileşmesini göstermez.
+
+## Hareket bulanıklığı düzeltmesi (deneysel)
+
+Proje klasöründe sunucuyu aşağıdaki gibi başlatın. Normal başlatmada filtre kapalıdır.
+
+```bash
+CF_FAST_MOTION=1 python3 server.py
+```
+
+Komut satırında `python -m hizli.infer` komutuna `--hareket` eklenebilir. AI önizlemesi ve dışa aktarma aynı filtreyi kullanır. Çift yönlü mod da açıksa önce gürültü azaltılır. Ağın ağırlıkları değişmez.
+
+Filtre, mevcut optik akışın yönünde yumuşak kenarları arar. İlk kare, algılanan sahne kesmeleri ve iki pikseli aşmayan hareketler korunur. Uyuşmayan komşuların etkisi azaltılır. Ağ girişindeki değişim renk kanalı başına en çok 6 düzeydir. Ağ çıkışına bu sınır uygulanmaz. Hareketli küçük nesneler net bir arka plan önünde gözden kaçabilir.
+
+CPU üzerinde, kodlama öncesi RGB PSNR karşılaştırması yapıldı. 12 görüntüden üretilen altı karelik yatay kaydırmalarda hareket kare başına 6 girdi pikseliydi. Beş piksel yatay bulanıklık eklendiğinde 8 sonuç iyileşti, 4 sonuç geriledi. Ortalama fark +0,015 dB oldu. Ayrı bir denemede 15 gerçek klibe yatay veya dikey beş piksellik yapay bulanıklık eklendi. Bir sonuç iyileşti, 3 sonuç geriledi, 11 sonuç aynı kaldı. Ortalama fark +0,0005 dB oldu. Ek bulanıklık uygulanmayan 27 kontrolde PSNR aynı kaldı. Bu kısa denemeler doğal kamera bulanıklığına veya uzun videolarda titremeye ilişkin bir iyileşme kanıtlamıyor.
