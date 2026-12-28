@@ -19,6 +19,7 @@ FAST_DEVICE = os.environ.get('CF_FAST_DEVICE', 'mps').strip().lower()
 FAST_PLATFORM = sys.platform == 'darwin'
 FAST_FP16 = os.environ.get('CF_FAST_FP16') == '1'
 FAST_BIDIRECTIONAL = os.environ.get('CF_FAST_BIDIRECTIONAL') == '1'
+FAST_MOTION = os.environ.get('CF_FAST_MOTION') == '1'
 FAST_CONTEXT = 9  # Earlier frames the preview feeds the model, which carries detail over time.
 
 
@@ -237,6 +238,7 @@ def fast_export(path: Path, target: Path, update, sharp=False, *, preview=False,
     run([str(FAST_PYTHON), '-m', 'hizli.infer', str(Path(path).absolute()), str(Path(target).absolute()),
          '--model', str(FAST_MODEL), '--cihaz', FAST_DEVICE]
         + (['--fp16'] if FAST_FP16 and FAST_DEVICE != 'mps' else [])
+        + (['--hareket'] if FAST_MOTION else [])
         + (['--cift-yon'] if FAST_BIDIRECTIONAL else [])
         + (['--onizleme'] if preview else [])
         + (['--hedef', str(preview_index)] if preview and preview_index is not None else [])
