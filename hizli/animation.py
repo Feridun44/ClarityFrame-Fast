@@ -75,8 +75,12 @@ def restore(images):
         prev, current, frame = current, nxt, after
 
 
-def upscale(images):
-    frames = restore(images)
+def upscale(images, weights=None):
+    if weights is None:
+        frames = restore(images)
+    else:
+        from hizli.anim2 import restore as learned_restore
+        frames = learned_restore(images, weights)
     while batch := list(islice(frames, 8)):
         for low, high in zip(batch, gan(batch, 'realesr-animevideov3')):
             source = cv.resize(low, high.shape[1::-1], interpolation=cv.INTER_LANCZOS4)
@@ -84,7 +88,7 @@ def upscale(images):
             yield cv.addWeighted(mix, 1.24, cv.GaussianBlur(mix, (0, 0), 1.65), -.24, 0)
 
 
-def export(source, target, goal, second=None):
+def export(source, target, goal, second=None, weights=None):
     from hizli.infer import akislar
     meta = probe(source)
     w, h = meta['width'], meta['height']
@@ -113,7 +117,7 @@ def export(source, target, goal, second=None):
     with subprocess.Popen(read, stdout=subprocess.PIPE) as r, subprocess.Popen(write, stdin=subprocess.PIPE) as writer:
         raw = iter(lambda: r.stdout.read(w*h*3), b'')
         images = (np.frombuffer(buf, np.uint8).reshape(h, w, 3) for buf in raw)
-        for i, frame in enumerate(upscale(images), 1):
+        for i, frame in enumerate(upscale(images, weights), 1):
             writer.stdin.write(frame.tobytes())
             print(f'sure={i/rate}', flush=True)
         writer.stdin.close()
@@ -122,4 +126,5 @@ def export(source, target, goal, second=None):
 
 
 if __name__ == '__main__':
-    export(Path(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3]))
+    export(Path(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3]),
+           weights=Path(sys.argv[4]) if len(sys.argv) > 4 else None)

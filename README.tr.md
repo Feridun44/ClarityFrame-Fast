@@ -149,3 +149,5 @@ Kıyas görseli şu videolardan kırpılıp boyutlandırılarak, sıkıştırıl
 Yapay zekâ bölümünde **Animasyon** seçeneğini açıp 1080p veya 4K seçin. Mac için [Real-ESRGAN NCNN Vulkan](https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan) paketini `~/tools/realesrgan` içine açın veya `CF_REAL_ESRGAN` ile paket klasörünü belirtin. Çalıştırılabilir `realesrgan-ncnn-vulkan` ve `models/realesr-animevideov3-x4.bin` ile aynı adlı .param dosyası gerekir. Model uygulamayla dağıtılmaz.
 
 ClarityFrame, önceki ve sonraki kareye doğru hareketi ölçer. İleri ve geri eşleşmeler tutarlıysa hareket yönündeki bulanıklığı azaltır ve komşudaki daha net çizgilerin bir bölümünü aktarır. Sahne geçişlerinde ve örtülen bölgelerde katkıyı sınırlar. AnimeVideo v3 ile 4× büyütülen görüntüyü %14 kaynakla birleştirir ve çıkış boyutuna ölçekler. Hareket bulanıklığı tamamen giderilemeyebilir. Üretilen ince ayrıntılar değişebilir.
+
+[Animasyon 2 eğitimi ve veri lisansları](docs/animasyon2.md)

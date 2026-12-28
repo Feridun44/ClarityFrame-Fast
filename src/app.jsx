@@ -12,6 +12,7 @@ function App() {
     [scale, resize] = useState(1),
     [mode, pick] = useState("basic"),
     [look, setLook] = useState(0),
+    [anim, setAnim] = useState(1),
     [version, setVersion] = useState(5),
     [uhd, setUhd] = useState(false),
     [accelerate, setAccelerate] = useState(true);
@@ -44,8 +45,8 @@ function App() {
       look +
       (look === 2
         ? "&v=" + version + (version === 8 && uhd ? "&uhd=1" : "")
-        : look === 3 && uhd
-          ? "&uhd=1"
+        : look === 3
+          ? "&v=" + anim + (uhd ? "&uhd=1" : "")
           : "")
     : "s=" + strength + "&x=" + scale;
   async function post(route, body) {
@@ -64,6 +65,7 @@ function App() {
       seek(0);
       pick(info.fast ? "fast" : "basic");
       setVersion(5);
+      setAnim(info.animation2 ? 2 : 1);
       setUhd(false);
       setLook(info.fast && info.detail ? 2 : 0);
       if (!info.fast) {
@@ -384,6 +386,26 @@ function App() {
                   )}
                 </>
               )}
+              {look === 3 && (
+                <div className="sizes">
+                  {[1, 2].map((n) => (
+                    <button
+                      key={n}
+                      disabled={!!busy || (n === 2 && !clip?.animation2)}
+                      aria-pressed={anim === n}
+                      className={anim === n ? "active" : ""}
+                      onClick={() => {
+                        if (n === anim) return;
+                        setAnim(n);
+                        show([]);
+                        done(false);
+                      }}
+                    >
+                      {t("Animasyon", "Animation")} {n}
+                    </button>
+                  ))}
+                </div>
+              )}
               {selectable && (
                 <div className="sizes">
                   {[false, true].map((v) => (
@@ -406,10 +428,15 @@ function App() {
               )}
               {look === 3 && (
                 <p className="note">
-                  {t(
-                    "Hareket yönüne göre bulanıklığı azaltır. Hızlı sahnelerde ince çizgiler değişebilir.",
-                    "Reduces blur along the direction of motion. Fine lines may change in fast scenes.",
-                  )}
+                  {anim === 2
+                    ? t(
+                        "ClarityFrame modeli üç kareyi inceleyerek hareket bulanıklığını azaltır. İnce çizgiler değişebilir.",
+                        "ClarityFrame uses three frames to reduce motion blur. Fine lines may change.",
+                      )
+                    : t(
+                        "Hareket yönüne göre bulanıklığı azaltır. Hızlı sahnelerde ince çizgiler değişebilir.",
+                        "Reduces blur along the direction of motion. Fine lines may change in fast scenes.",
+                      )}
                 </p>
               )}
               {look === 1 && (

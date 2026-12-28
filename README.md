@@ -155,3 +155,5 @@ Detay 9 kısa kenarı 240 pikselden küçük kaynaklarda iki kez 4× üretken b�
 Select AI → Animation → 1080p or 4K. Install [Real-ESRGAN NCNN Vulkan](https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan) in `~/tools/realesrgan` or set `CF_REAL_ESRGAN` to the extracted directory. Requires the executable and both `models/realesr-animevideov3-x4` files (.bin and .param). Weights are not bundled.
 
 ClarityFrame uses bidirectional motion checks to limit directional deblurring and contour transfer across cuts and occlusions. It blends the AnimeVideo v3 4× result with 14% of the restored input and scales to the requested output size. Fast motion may still look soft or show inaccurate detail.
+
+[Animation 2 training and dataset credits](docs/animasyon2.md)
