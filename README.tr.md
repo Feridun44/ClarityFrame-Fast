@@ -139,3 +139,17 @@ Kıyas görseli şu videolardan kırpılıp boyutlandırılarak, sıkıştırıl
 - 240p ve 360p satırları: [蒲台島天后廟20201019](https://commons.wikimedia.org/wiki/File%3A%E8%92%B2%E5%8F%B0%E5%B3%B6%E5%A4%A9%E5%90%8E%E5%BB%9F20201019.webm), Bert Brothers, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 - 480p satırı: [Naturschutzgebiet Riedensee lub 2025-02-14 mov01](https://commons.wikimedia.org/wiki/File%3ANaturschutzgebiet_Riedensee_lub_2025-02-14_mov01.webm), Lukas Beck, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - 720p satırı: [Crimea Mountains Russia - 4K Video](https://commons.wikimedia.org/wiki/File%3ACrimea_Mountains_Russia_-_4K_Video.webm), The View, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+
+## Önizleme ve hız testi
+
+AI önizlemesi önceki karelerden hareket bilgisini alır. Yalnız gösterilecek son kareyi büyütür ve ara dosyaya kayıpsız H.264 olarak yazar. Tam videoda farklı sıkıştırma ve daha uzun kare geçmişi nedeniyle küçük farklar görülebilir.
+
+Hareket hesabını ayrı bir iş parçacığına taşıyan deneysel seçeneği ölçmek için proje klasöründe, kısa bir SDR videoyla çalıştırın. Mac için örnek komut aşağıda.
+
+```bash
+~/tools/clarity-env/bin/python -m hizli.kiyas ornek.mp4 --tekrar 3
+```
+
+Her tekrar aynı videoyu iki kez işler. Ölçüme modelin diskten yüklenmesi ve çıktı doğrulaması dahil değildir. Ara videolar otomatik silinir. Program, çözülen kareler, ses veya zamanlar farklıysa durur. Eşleşme yalnız iki yöntemin aynı çıktıyı verdiğini gösterir. Görsel iyileşmeyi ölçmez.
+
+Hız oranı 1'den büyükse paralel yöntem daha hızlıdır. Neural Engine yolunu denemek için en az 60 kare kullanın. Karşılaştırma için `--cipsiz` seçeneğiyle de çalıştırabilirsiniz. Daha hızlı sonuç alırsanız dışa aktarırken `python -m hizli.infer` komutuna `--paralel` ekleyin. Uygulamanın varsayılanı seri işlem olarak kalır.
