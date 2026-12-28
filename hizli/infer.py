@@ -117,7 +117,7 @@ def onizleme_sonu(net, tip, ciftler, cihaz, keskin):
     return sekiz_bit(net.son(x, durum), keskin).cpu().numpy()
 
 
-def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., cip=True, paralel=True, onizleme=False):
+def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., cip=True, paralel=False, onizleme=False):
     """`keskin` 0-1: görünümü sertleştirir. İndirilen videolarda orijinale benzerliği düşürdüğü için kapalıdır."""
     if not 0 <= keskin <= 1:
         raise ValueError("keskin 0 ile 1 arasında olmalı")
@@ -215,7 +215,7 @@ if __name__ == "__main__":
     a.add_argument("--cihaz", default="mps")
     a.add_argument("--keskin", type=float, default=0., help="0-1, varsayılan 0 (kapalı)")
     a.add_argument("--cipsiz", action="store_true", help="Neural Engine'i kullanma")
-    a.add_argument("--seri", action="store_true", help="Karşılaştırma için hareketi aynı iş parçacığında hesapla")
+    a.add_argument("--paralel", action="store_true", help="Hareket hesabını ayrı iş parçacığında dene")
     a.add_argument("--onizleme", action="store_true", help="Yalnız son kareyi sessiz olarak yaz")
     a = a.parse_args()
-    calistir(a.girdi, a.cikti, a.model, a.cihaz, keskin=a.keskin, cip=not a.cipsiz, paralel=not a.seri, onizleme=a.onizleme)
+    calistir(a.girdi, a.cikti, a.model, a.cihaz, keskin=a.keskin, cip=not a.cipsiz, paralel=a.paralel, onizleme=a.onizleme)
