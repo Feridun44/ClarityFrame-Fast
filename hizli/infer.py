@@ -27,12 +27,35 @@ def akislar(yol):
         "stream=codec_type,codec_name,avg_frame_rate,color_space:stream_disposition=attached_pic", "-of", "json", str(yol)]))["streams"]
 
 
-def yukle(yol, cihaz):
+def cihaz_tipi(cihaz, fp16=False):
+    """GPU açıkça istendiyse CPU'ya sessizce geçme."""
+    try:
+        aygit = torch.device(cihaz)
+    except (RuntimeError, ValueError) as exc:
+        raise ValueError(f"Geçersiz cihaz: {cihaz}") from exc
+    if aygit.type == "cuda":
+        if not torch.cuda.is_available():
+            raise RuntimeError("CUDA bulunamadı. NVIDIA sürücüsünü ve PyTorch CUDA kurulumunu kontrol edin.")
+        if aygit.index is not None and not 0 <= aygit.index < torch.cuda.device_count():
+            raise ValueError(f"CUDA cihazı bulunamadı: {cihaz}")
+        return torch.float16 if fp16 else torch.float32
+    if fp16:
+        raise ValueError("--fp16 yalnızca CUDA içindir. MPS zaten FP16 kullanıyor.")
+    if aygit.type == "mps":
+        if not torch.backends.mps.is_available():
+            raise RuntimeError("MPS bulunamadı. --cihaz cpu veya --cihaz cuda seçin.")
+        return torch.float16
+    if aygit.type == "cpu":
+        return torch.float32
+    raise ValueError(f"Desteklenmeyen cihaz: {cihaz}")
+
+
+def yukle(yol, cihaz, fp16=False):
+    tip = cihaz_tipi(cihaz, fp16)
     d = torch.load(yol, map_location="cpu", weights_only=True)
     net = AkisliAg(**d["mimari"]) if "mimari" in d else HizliAg()
     net.load_state_dict(d["model"])
     net.gecmis = (None, None)
-    tip = torch.float16 if cihaz == "mps" else torch.float32
     return net.eval().to(cihaz, tip, memory_format=torch.channels_last), tip
 
 
@@ -117,7 +140,7 @@ def onizleme_sonu(net, tip, ciftler, cihaz, keskin):
     return sekiz_bit(net.son(x, durum), keskin).cpu().numpy()
 
 
-def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., cip=True, paralel=False, onizleme=False):
+def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., cip=True, paralel=False, onizleme=False, fp16=False):
     """`keskin` 0-1: görünümü sertleştirir. İndirilen videolarda orijinale benzerliği düşürdüğü için kapalıdır."""
     if not 0 <= keskin <= 1:
         raise ValueError("keskin 0 ile 1 arasında olmalı")
@@ -135,7 +158,12 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., cip=True, para
     kucult = "" if son == (3 * w, 3 * h) else f"{son[0]}:{son[1]}:"  # Model her zaman 3 kat büyütür.
     # Çıkış sonradan küçültülüyorsa sigma da o oranda büyür.
     keskin = (SIGMA * 3 * h / son[1], keskin) if keskin else None
-    net, tip = yukle(model, cihaz)
+    net, tip = yukle(model, cihaz, fp16)
+    cuda = torch.device(cihaz).type == "cuda"
+    if cuda:
+        torch.cuda.synchronize(cihaz)
+        torch.cuda.reset_peak_memory_stats(cihaz)
+        print(f"{cihaz} {torch.cuda.get_device_name(cihaz)} {tip}", flush=True)
     gecici = cikti.with_name(f".{cikti.stem}.{os.getpid()}.mp4")
     oku = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "error", "-i", str(girdi), "-map", "0:V:0",
         "-vf", model_filter(p["width"], p["height"], w, h, renk), "-fps_mode", "cfr",
@@ -204,6 +232,8 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., cip=True, para
         gecici.unlink(missing_ok=True)
     sure = time.time() - t0
     print(f"{n} kare, {sure:.1f} sn, {sure / n * 1000:.0f} ms/kare")
+    if cuda:
+        print(f"Tepe GPU belleği (PyTorch): {torch.cuda.max_memory_allocated(cihaz)/2**20:.1f} MiB")
     return n, sure
 
 
@@ -217,5 +247,6 @@ if __name__ == "__main__":
     a.add_argument("--cipsiz", action="store_true", help="Neural Engine'i kullanma")
     a.add_argument("--paralel", action="store_true", help="Hareket hesabını ayrı iş parçacığında dene")
     a.add_argument("--onizleme", action="store_true", help="Yalnız son kareyi sessiz olarak yaz")
+    a.add_argument("--fp16", action="store_true", help="CUDA için deneysel yarım hassasiyet")
     a = a.parse_args()
-    calistir(a.girdi, a.cikti, a.model, a.cihaz, keskin=a.keskin, cip=not a.cipsiz, paralel=a.paralel, onizleme=a.onizleme)
+    calistir(a.girdi, a.cikti, a.model, a.cihaz, keskin=a.keskin, cip=not a.cipsiz, paralel=a.paralel, onizleme=a.onizleme, fp16=a.fp16)
