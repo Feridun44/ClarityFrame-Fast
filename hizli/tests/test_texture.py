@@ -8,9 +8,9 @@ import torch
 import cv2
 
 from engine import TEXTURE_MODEL
-from hizli.texture import Texture, load_texture, restore_texture
+from hizli.texture import Refinement, Texture, load_texture, restore_texture
 from hizli.train_texture import sources, metrics
-from hizli.texture_gan import texture_error, critic
+from hizli.texture_gan import texture_error, critic, alignment_loss
 
 
 class TextureTests(unittest.TestCase):
@@ -48,8 +48,16 @@ class TextureTests(unittest.TestCase):
         with TemporaryDirectory() as root, patch('hizli.maximum.TEXTURE_MODEL',Path(root)/'missing.pt'), \
                 patch('hizli.maximum.yukle',return_value=(None,None)), \
                 patch('hizli.maximum.load_texture') as loader:
-            self.assertEqual(list(maximum(iter([]))),[])
+            self.assertEqual(list(maximum(iter([]), texture=True)),[])
             loader.assert_not_called()
+
+    def test_experiment_is_opt_in(self):
+        from hizli.maximum import maximum
+        with patch('hizli.maximum.yukle',return_value=(None,None)), patch('hizli.maximum.load_texture') as load:
+            self.assertEqual(list(maximum(iter([]))),[])
+            load.assert_not_called()
+            self.assertEqual(list(maximum(iter([]),texture=True)),[])
+            load.assert_called_once()
 
     def test_training_gradient(self):
         model = Texture()
@@ -58,6 +66,30 @@ class TextureTests(unittest.TestCase):
         cost.backward()
         self.assertTrue(torch.isfinite(cost))
         self.assertGreater(model.body[-2].weight.grad.abs().sum().item(),0)
+
+    def test_extra_layers_and_checkpoint(self):
+        model = Texture()
+        with torch.no_grad(), TemporaryDirectory() as folder:
+            model.body[-2].weight.fill_(.02)
+            x = torch.rand(1,5,24,24)
+            y = model(x)
+            model.extra.append(Refinement())
+            torch.testing.assert_close(model(x),y)
+            model.extra[0].net[-1].bias.fill_(.1)
+            path = Path(folder)/'extra.pt'
+            torch.save({'model':model.state_dict(),'depth':1},path)
+            restored = load_texture(path,'cpu')
+            torch.testing.assert_close(restored(x),model(x))
+            self.assertFalse(torch.equal(y,restored(x)))
+
+    def test_alignment(self):
+        x = torch.zeros(1,1,48,48)
+        self.assertEqual(alignment_loss(x,x).item(),0)
+        x[...,20:25] = 1
+        self.assertLess(alignment_loss(x,x),alignment_loss(x.roll(4,3),x))
+        noisy = (x*.5).requires_grad_()
+        alignment_loss(noisy,x).backward()
+        self.assertTrue(torch.isfinite(noisy.grad).all())
 
     def test_bounded(self):
         model = load_texture(TEXTURE_MODEL,'cpu')

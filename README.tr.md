@@ -154,4 +154,4 @@ Her kare renk ve görüntü değişimine göre kesme denetiminden geçer. Bölü
 
 Sahne raporu dışa aktarmadan sonra görüntülenir. Kısa önizleme farklı bir örnekten karar verebilir. Kesme algısı hızlı kamera hareketlerini veya ışık patlamalarını sahne geçişi sayabilir. Maksimum Kalite bir otomatik seçim modudur. Yazı tanıma yapmaz, eksik karakterleri doğrulayamaz ve tüm hareket izlerini gideremez.
 
-[Üç kareli ayrıntı ağı, eğitim ve ölçümler](docs/zamansal-ayrinti.md). Ağırlık dosyası `models/texture.pt` yoksa uygulama ayrıntı ağı olmadan çalışır.
+[Üç kareli ayrıntı ağı, eğitim ve ölçümler](docs/zamansal-ayrinti.md). Deneysel ağ varsayılan olarak kapalıdır. Karşılaştırma için `models/texture.pt` dosyasıyla `maximum(images, texture=True)` kullanılır.

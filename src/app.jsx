@@ -224,8 +224,8 @@ function App() {
           <p className="note">
             {!clip || automatic
               ? t(
-                  "Komşu kareler hizalanır ve ince ayrıntılar yeniden oluşturulur. Üretilen ayrıntılar kaynaktan farklı olabilir.",
-                  "Neighboring frames are aligned to reconstruct fine detail. Generated details may differ from the source.",
+                  "Hareket bulanıklığını ve titreşimi azaltmak için komşu kareler hizalanır. Üretilen ayrıntılar kaynaktan farklı olabilir.",
+                  "Neighboring frames are aligned to reduce motion blur and flicker. Generated details may differ from the source.",
                 )
               : ai
                 ? t(
@@ -287,7 +287,7 @@ function App() {
                   {t("Gürültü tahmini", "Estimated noise")} {s.noise} ·{" "}
                   {s.texture
                     ? t("Ayrıntı ağı etkin", "Detail network active")
-                    : t("Temel iyileştirme", "Base restoration")}
+                    : t("Kaynak renkleri", "Source colors")}
                 </p>
               ))}
             </details>

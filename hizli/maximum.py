@@ -241,7 +241,7 @@ def render_scene(frames,model,net,dtype):
                 yield finish(low,high)
 
 
-def maximum(images, *, texture=True):
+def maximum(images, *, texture=False):
     net,dtype = yukle(FAST_MODEL,'mps')
     detail = load_texture(TEXTURE_MODEL, "mps") if texture and TEXTURE_MODEL.is_file() else None
     index = 0
