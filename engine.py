@@ -18,6 +18,7 @@ FAST_MODEL = Path(os.environ.get('CF_FAST_MODEL') or HERE / 'models/hizli.pt').a
 FAST_DEVICE = os.environ.get('CF_FAST_DEVICE', 'mps').strip().lower()
 FAST_PLATFORM = sys.platform == 'darwin'
 FAST_FP16 = os.environ.get('CF_FAST_FP16') == '1'
+FAST_BIDIRECTIONAL = os.environ.get('CF_FAST_BIDIRECTIONAL') == '1'
 FAST_CONTEXT = 9  # Earlier frames the preview feeds the model, which carries detail over time.
 
 
@@ -230,13 +231,15 @@ def update_time(line):
     return None
 
 
-def fast_export(path: Path, target: Path, update, sharp=False, *, preview=False):
+def fast_export(path: Path, target: Path, update, sharp=False, *, preview=False, preview_index=None):
     if not fast_size(probe(path)):
         raise ValueError('AI mode unavailable')
     run([str(FAST_PYTHON), '-m', 'hizli.infer', str(Path(path).absolute()), str(Path(target).absolute()),
          '--model', str(FAST_MODEL), '--cihaz', FAST_DEVICE]
         + (['--fp16'] if FAST_FP16 and FAST_DEVICE != 'mps' else [])
+        + (['--cift-yon'] if FAST_BIDIRECTIONAL else [])
         + (['--onizleme'] if preview else [])
+        + (['--hedef', str(preview_index)] if preview and preview_index is not None else [])
         + (['--keskin', '0.4'] if sharp else []), update, cwd=HERE)
 
 
@@ -251,15 +254,17 @@ def fast_frame(path, second, sharp=False):
         second = last_frame_time(path)
     last = frame_at(times, second)
     first = max(0, last - FAST_CONTEXT)
+    future = int(FAST_BIDIRECTIONAL and last + 1 < len(times))
     seek = ['-ss', f'{max(0, times[first] - 0.001):.6f}'] if timed else []
     pick = '' if timed else f'select=gte(n\\,{first}),'
     with tempfile.TemporaryDirectory() as folder:
         part, big = Path(folder) / 'part.mkv', Path(folder) / 'big.mp4'
         # The model sees the frames one after another, so their real spacing does not matter here.
         subprocess.run(FF + seek + ['-i', str(path), '-map', '0:V:0',
-            '-vf', pick + 'settb=1/30,setpts=N,fps=30', '-frames:v', str(last - first + 1),
+            '-vf', pick + 'settb=1/30,setpts=N,fps=30', '-frames:v', str(last - first + 1 + future),
             '-c:v', 'libx264', '-qp', '0', '-preset', 'ultrafast', str(part)], check=True, timeout=60)
-        fast_export(part, big, lambda seconds: None, sharp, preview=True)
+        fast_export(part, big, lambda seconds: None, sharp, preview=True,
+                    preview_index=last - first if future else None)
         return still(['-i', str(big)], "scale='min(iw,1600)':-2")
 
 
