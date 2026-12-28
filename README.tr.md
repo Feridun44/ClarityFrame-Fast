@@ -172,3 +172,17 @@ Hareket hesabını ayrı bir iş parçacığına taşıyan deneysel seçeneği �
 Her tekrar aynı videoyu iki kez işler. Ölçüme modelin diskten yüklenmesi ve çıktı doğrulaması dahil değildir. Ara videolar otomatik silinir. Program, çözülen kareler, ses veya zamanlar farklıysa durur. Eşleşme yalnız iki yöntemin aynı çıktıyı verdiğini gösterir. Görsel iyileşmeyi ölçmez.
 
 Hız oranı 1'den büyükse paralel yöntem daha hızlıdır. Neural Engine yolunu denemek için en az 60 kare kullanın. Karşılaştırma için `--cipsiz` seçeneğiyle de çalıştırabilirsiniz. Daha hızlı sonuç alırsanız dışa aktarırken `python -m hizli.infer` komutuna `--paralel` ekleyin. Uygulamanın varsayılanı seri işlem olarak kalır.
+
+## Deneysel çift yönlü gürültü azaltma
+
+Mac'te proje dizininden sunucuyu aşağıdaki komutla başlatın. Normal başlatmada özellik kapalıdır.
+
+```bash
+CF_FAST_BIDIRECTIONAL=1 python3 server.py
+```
+
+AI önizlemesi ve dışa aktarma için geçerlidir. Komut satırında `python -m hizli.infer` komutuna `--cift-yon` ekleyin. `--paralel` ile birlikte kullanılamaz.
+
+Her kare için bir önceki ve bir sonraki ham kare hizalanır. İleri ve geri hareket birbirini doğrulamıyorsa, renk farkı büyükse veya görüntü sınırı aşılırsa ilgili komşu katkısı sıfırlanır. Algılanan sahne değişimlerinde ağın geçmişi sıfırlanır. İlk ve son karede yalnız mevcut komşu kullanılır. Optik akış CPU üzerinde ek işlem gerektirir. Ağ tek yönde bir kez çalışır ve ağırlıkları değişmez.
+
+Üç ek paketin her birinde beş profilin her birinden `change` değerine göre ikinci sıradaki klip seçildi. İlk sıradaki klipler ayarlama için kullanıldı. Modelin 96×96 girdiden ürettiği 12 RGB kare, 288×288 hedefle kodlama öncesinde karşılaştırıldı. CPU üzerinde klip başına PSNR farkı ortalama +0,023 dB oldu. Dört ondalık basamakta 8 artış, 5 eşit sonuç ve 2 düşüş ölçüldü. Bu küçük kontrol grubu gelecekteki eğitim havuzundandır. Uzun videolarda titreme veya hız iyileşmesini göstermez.
