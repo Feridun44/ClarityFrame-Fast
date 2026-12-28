@@ -1,12 +1,13 @@
 """Local scene selection for Maximum Quality. Frames are BGR uint8."""
 import json
 from collections import deque
-from itertools import chain, groupby, islice
+from itertools import chain, groupby, islice, tee
 
 import cv2 as cv
 import numpy as np
 
-from engine import FAST_MODEL, AUTO_MODEL, HERE
+from engine import FAST_MODEL, AUTO_MODEL, HERE, TEXTURE_MODEL
+from hizli.texture import load_texture, restore_texture
 from hizli.exposure_fit import basis, motion_gate
 from hizli.akis import akis_bul, KESME
 from hizli.anim2 import restore
@@ -221,7 +222,7 @@ def lock_detail(frames):
                 warped = cv.remap(history,fine+cv.resize(flow,half)*2,None,
                                   cv.INTER_CUBIC,borderMode=cv.BORDER_REPLICATE)
                 diff = warped-band
-                delta = .58*cv.resize(gate,half)*diff/(1+np.square(diff/22))
+                delta = .69*cv.resize(gate,half)*diff/(1+np.square(diff/22))
                 band += delta
                 lift = cv.resize(delta,(w,h))
                 frame = cv.add(frame,cv.cvtColor(lift,cv.COLOR_GRAY2BGR),dtype=cv.CV_8U)
@@ -231,7 +232,6 @@ def lock_detail(frames):
 
 def render_scene(frames,model,net,dtype):
     if model == 'natural':
-        from itertools import tee
         left,right = tee(frames)
         for low, high in zip(left,natural(net,dtype,right)):
             yield finish(low,high)
@@ -241,16 +241,25 @@ def render_scene(frames,model,net,dtype):
                 yield finish(low,high)
 
 
-def maximum(images):
+def maximum(images, *, texture=True):
     net,dtype = yukle(FAST_MODEL,'mps')
+    detail = load_texture(TEXTURE_MODEL, "mps") if texture and TEXTURE_MODEL.is_file() else None
     index = 0
     for key, group in groupby(scenes(images),key=lambda item:item[0]):
         raw = (a for _,a in group)
         samples = list(islice(raw,12))
         settings = choose(samples,net,dtype)
+        # Preserve original color instead of amplifying contrast before reconstruction.
+        settings.update(contrast=1., saturation=1., texture=detail is not None)
         print('scene='+json.dumps(dict(first=index,**settings)),flush=True)
-        frames = corrected(chain(samples,raw),settings)
-        for frame in lock_detail(render_scene(frames,settings['model'],net,dtype)):
+        source = chain(samples,raw)
+        if detail is not None:
+            source, guide = tee(source)
+        frames = corrected(source,settings)
+        restored = render_scene(frames,settings['model'],net,dtype)
+        if detail is not None:
+            restored = restore_texture(guide,restored,detail)
+        for frame in lock_detail(restored):
             yield frame
             index += 1
 

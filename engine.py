@@ -218,6 +218,7 @@ def update_time(line):
 D9 = Path(os.environ.get('CF_REAL_ESRGAN') or Path.home() / 'tools/realesrgan').absolute()
 
 
+TEXTURE_MODEL = HERE / 'models/texture.pt'
 AUTO_MODEL = HERE / 'models/tek.pt'
 ANIM2_MODEL = HERE / 'models/animasyon2.pt'
 ANIMATIONS = ('animation', 'animation-4k', 'animation2', 'animation2-4k')

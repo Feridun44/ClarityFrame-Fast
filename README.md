@@ -154,4 +154,6 @@ ClarityFrame uses bidirectional motion checks to limit directional deblurring an
 
 ### Maximum Quality
 
-The automatic pipeline uses models/hizli.pt, models/tek.pt and AnimeVideo v3. For each detected shot, Natural and AnimeVideo compete on a detailed crop of up to three frames sampled from the first twelve. Contour agreement, flat-region noise and source fidelity guide selection. The pipeline applies motion deblurring, narrow-stroke enhancement, scene-specific contrast and saturation, and motion-compensated detail stabilization. Review the scene report after export. Short previews may use a different sample. Fast cuts, unreadable symbols and extreme blur remain challenging.
+The automatic pipeline uses models/hizli.pt, models/tek.pt and AnimeVideo v3. For each detected shot, Natural and AnimeVideo compete on a detailed crop of up to three frames sampled from the first twelve. Contour agreement, flat-region noise and source fidelity guide selection. The pipeline applies motion deblurring, narrow-stroke enhancement, optional three-frame detail synthesis, and motion-compensated detail stabilization. Review the scene report after export. Short previews may use a different sample. Fast cuts, unreadable symbols and extreme blur remain challenging.
+
+[Training and evaluation](docs/zamansal-ayrinti.md). The scene renderer runs without the detail network when `models/texture.pt` is missing. Contrast and saturation gains are disabled.

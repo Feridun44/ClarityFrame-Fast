@@ -224,8 +224,8 @@ function App() {
           <p className="note">
             {!clip || automatic
               ? t(
-                  "Her sahne için hareket, ayrıntı ve renk otomatik ayarlanır. Üretilen ayrıntılar kaynaktan farklı olabilir.",
-                  "Motion, detail and color are adjusted per scene. Generated details may differ from the source.",
+                  "Komşu kareler hizalanır ve ince ayrıntılar yeniden oluşturulur. Üretilen ayrıntılar kaynaktan farklı olabilir.",
+                  "Neighboring frames are aligned to reconstruct fine detail. Generated details may differ from the source.",
                 )
               : ai
                 ? t(
@@ -285,10 +285,9 @@ function App() {
                   {s.model === "anime" ? "AnimeVideo" : "ClarityFrame"}
                   <br />
                   {t("Gürültü tahmini", "Estimated noise")} {s.noise} ·{" "}
-                  {t("Kontrast", "Contrast")} +
-                  {Math.round((s.contrast - 1) * 100)}% ·{" "}
-                  {t("Doygunluk", "Saturation")} +
-                  {Math.round((s.saturation - 1) * 100)}%
+                  {s.texture
+                    ? t("Ayrıntı ağı etkin", "Detail network active")
+                    : t("Temel iyileştirme", "Base restoration")}
                 </p>
               ))}
             </details>

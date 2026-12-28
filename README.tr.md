@@ -150,6 +150,8 @@ ClarityFrame, önceki ve sonraki kareye doğru hareketi ölçer. İleri ve geri 
 
 Tek kalite akışı otomatik çalışır. Gereken dosyalar models/hizli.pt, models/tek.pt ve AnimeVideo v3 paketidir.
 
-Her kare renk ve görüntü değişimine göre kesme denetiminden geçer. Bölümün ilk 12 karesinden en fazla üçünde, aynı ayrıntılı alanda Doğal ve AnimeVideo karşılaştırılır. Puanlama çizgi karşılığı, gürültü, durağan alan değişimi ve kaynakla uyuma dayanır. En yüksek puanlı model ve renk ayarları bölüm boyunca korunur. Hareket düzeltmesi üç kare kullanır. Dar çizgiler yerel kontrastla belirginleştirilir. Büyütme sonrasında hareket eşleşmesine göre önceki karedeki ayrıntıdan yararlanılır.
+Her kare renk ve görüntü değişimine göre kesme denetiminden geçer. Bölümün ilk 12 karesinden en fazla üçünde, aynı ayrıntılı alanda Doğal ve AnimeVideo karşılaştırılır. Puanlama çizgi karşılığı, gürültü, durağan alan değişimi ve kaynakla uyuma dayanır. En yüksek puanlı model bölüm boyunca kullanılır. Otomatik kontrast ve doygunluk artışı kapalıdır. Hareket düzeltmesi üç kare kullanır. Dar çizgiler yerel kontrastla belirginleştirilir. Büyütme sonrasında hareket eşleşmesine göre önceki karedeki ayrıntıdan yararlanılır.
 
 Sahne raporu dışa aktarmadan sonra görüntülenir. Kısa önizleme farklı bir örnekten karar verebilir. Kesme algısı hızlı kamera hareketlerini veya ışık patlamalarını sahne geçişi sayabilir. Maksimum Kalite bir otomatik seçim modudur. Yazı tanıma yapmaz, eksik karakterleri doğrulayamaz ve tüm hareket izlerini gideremez.
+
+[Üç kareli ayrıntı ağı, eğitim ve ölçümler](docs/zamansal-ayrinti.md). Ağırlık dosyası `models/texture.pt` yoksa uygulama ayrıntı ağı olmadan çalışır.

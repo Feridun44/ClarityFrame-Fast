@@ -3,7 +3,7 @@
 Apple Silicon üzerinde README'deki Python ortamını kurun. Real-ESRGAN NCNN Vulkan paketini `~/tools/realesrgan` altına açın veya `CF_REAL_ESRGAN` ile dizinini belirtin. Çalıştırılabilir dosyanın yanında models altında realesr-animevideov3-x4.param ve .bin bulunmalı. Kurulumdan sonra uygulama çevrimdışı çalışır.
 
 1. Kısa kenar en fazla 720 pikselse ve tüm modeller varsa 1080p ya da 4K seçilir. Varsayılan 1080p. Gerçek ayrıntı düzeyi kaynakla sınırlıdır.
-2. Her kesmede geçmiş sıfırlanır. İlk 12 kareden örneklerle kontrast, renk, ince çizgi ve düz alan gürültüsü ölçülür. Yerel ağ ve AnimeVideo aynı kesitte karşılaştırılır.
+2. Her kesmede geçmiş sıfırlanır. İlk 12 kareden örneklerle ince çizgi ve düz alan gürültüsü ölçülür. Kontrast ve doygunluk kazancı sabit 1,0 düzeyindedir. Yerel ağ ve AnimeVideo aynı kesitte karşılaştırılır.
 3. En fazla üçer önceki ve sonraki kare optik akışla hizalanır. Güvenilir komşulardan gelen parlaklık değişimi ±5 seviyede sınırlanır. Hareket ağı bu temizlenmiş diziden üç kare kullanır.
 4. Büyütmeden sonra keskinleştirme yerel renk aralığında tutulur. Hareketle hizalanmış ayrıntı geçmişi titreşimi azaltmayı amaçlar. Önizleme daha az örnek kullandığından dışa aktarımdan farklı olabilir.
 
@@ -42,3 +42,5 @@ Bu değerler sentetik bulanıklık eklenmiş doğrulama parçalarına aittir. Ay
 İkinci adayın bu testteki kaybı arttığı için uygulama ilk turdaki ağırlıkları kullanır. Bu sentetik kontrol gerçek kamera hareketini veya yüz ayrıntılarını temsil etmez.
 
 [Hareket netliği eğitimi ve seçim ölçütleri](hareket-netligi.md)
+
+[Üretken ayrıntı ağı ve karşılaştırmalar](zamansal-ayrinti.md)
