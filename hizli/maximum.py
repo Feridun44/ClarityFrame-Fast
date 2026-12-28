@@ -1,11 +1,13 @@
 """Local scene selection for Maximum Quality. Frames are BGR uint8."""
 import json
+from collections import deque
 from itertools import chain, groupby, islice
 
 import cv2 as cv
 import numpy as np
 
-from engine import FAST_MODEL, AUTO_MODEL
+from engine import FAST_MODEL, AUTO_MODEL, HERE
+from hizli.exposure_fit import basis, motion_gate
 from hizli.akis import akis_bul, KESME
 from hizli.anim2 import restore
 from hizli.temporal_clean import clean, measure
@@ -13,6 +15,7 @@ from hizli.detail9 import gan
 from hizli.infer import buyut, yukle
 
 ANIME = 'realesr-animevideov3'
+EXPOSURE = json.loads((HERE / 'models/exposure.json').read_text())
 
 
 def gray(frame):
@@ -20,19 +23,46 @@ def gray(frame):
 
 
 def scenes(images):
-    """Increment the key on cuts. Do not buffer the entire shot."""
-    last = hist = None
-    key = 0
+    """Keep hard cuts and confirm local change spikes with optical flow."""
+    past = deque(maxlen=4)
+    pending = deque()
+    last = hist = before = None
+    key, gap = 0, 6
+
+    def emit():
+        nonlocal key, gap, before
+        image, change, hard = pending.popleft()
+        near = [*past, *(v for _, v, _ in pending)]
+        cut = hard
+        if (not cut and before is not None and gap >= 6 and change > 12
+                and near and change > 3 * np.median(near) + 4):
+            def view(frame):
+                scale = 240 / min(frame.shape[:2])
+                small = cv.resize(frame, None, fx=scale, fy=scale, interpolation=cv.INTER_AREA)
+                return cv.cvtColor(small, cv.COLOR_BGR2RGB)
+            cut = akis_bul(view(image), view(before))[0, 0, 0] == KESME
+        if cut:
+            key += 1
+            gap = 0
+        past.append(change)
+        gap += 1
+        before = image
+        return key, image
+
     for image in images:
         thumb = cv.resize(image, (80, 56), interpolation=cv.INTER_AREA)
         current = cv.calcHist([thumb], [0,1,2], None, [8]*3, [0,256]*3)
+        change, hard = 0., False
         if last is not None:
             change = cv.absdiff(thumb, last).mean()
             distance = cv.compareHist(current, hist, cv.HISTCMP_BHATTACHARYYA)
-            if change > 76 or (distance > .57 and change > 31):
-                key += 1
-        yield key, image
+            hard = change > 76 or (distance > .57 and change > 31)
+        pending.append((image, change, hard))
         last, hist = thumb, current
+        if len(pending) > 4:
+            yield emit()
+    while pending:
+        yield emit()
 
 
 def strokes(y):
@@ -110,12 +140,21 @@ def choose(samples, net, dtype):
     return dict(settings, model=max(scores,key=scores.get), scores=scores)
 
 
+def directional(y, flow, grid, trust, ink):
+    """Approximate inverse exposure along reliable motion, with a bounded residual."""
+    speed, residual = basis(y, flow, grid)
+    gain = np.interp(speed, EXPOSURE['speed'], EXPOSURE['gain']).astype(np.float32)
+    gate = trust * motion_gate(speed) * (1 - .8 * ink)
+    return gate * np.clip(gain * residual, -10, 10)
+
+
 def enhance(image, previous, settings):
     y = gray(image)
     ink = strokes(y)
     yf = y.astype(np.float32)
     motion = np.zeros_like(yf)
     stable = np.zeros_like(yf)
+    recovery = 0.
     if previous is not None and min(y.shape)>=32:
         flow = akis_bul(cv.cvtColor(image,cv.COLOR_BGR2RGB), cv.cvtColor(previous,cv.COLOR_BGR2RGB))
         if flow[0,0,0] != KESME:
@@ -125,12 +164,13 @@ def enhance(image, previous, settings):
                                borderMode=cv.BORDER_REPLICATE)
             diff = aligned-yf
             trust = np.exp(-np.square(cv.blur(np.abs(diff),(5,5))/10))
+            recovery = directional(yf, flow, grid, trust, ink)
             stable = .32*trust*np.clip(diff,-12,12)*(1-.8*ink)
     fine = yf-cv.GaussianBlur(yf,(0,0),1.15)
     broad = yf-cv.GaussianBlur(yf,(0,0),3.0)
     # Damp sharpening on steep boundaries and preserve the polarity of strokes.
     lift = ((.27+.48*ink+.32*motion)*fine+.24*motion*broad)/(1+(fine/34)**2)
-    lift = np.clip(lift,-14,14)+stable
+    lift = np.clip(lift + recovery,-18,18)+stable
     pivot = settings['pivot']
     lift += (yf-pivot)*(settings['contrast']-1)*np.minimum(1,np.minimum(yf,255-yf)/32)
     base = image.astype(np.float32)
@@ -143,7 +183,9 @@ def finish(low, high):
     mix = cv.addWeighted(high,.88,src,.12,0)
     sharp = cv.addWeighted(mix,1.28,cv.GaussianBlur(mix,(0,0),1.7),-.28,0)
     # Cap overshoot against the local color range.
-    return cv.max(cv.erode(mix, None), cv.min(cv.dilate(mix, None), sharp))
+    # Allow a small amount of contrast on shallow gradients.
+    return cv.max(cv.subtract(cv.erode(mix, None), (3,3,3,0)),
+                  cv.min(cv.add(cv.dilate(mix, None), (3,3,3,0)), sharp))
 
 
 def corrected(images, settings):

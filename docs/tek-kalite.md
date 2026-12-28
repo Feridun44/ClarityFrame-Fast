@@ -40,3 +40,5 @@ Bu değerler sentetik bulanıklık eklenmiş doğrulama parçalarına aittir. Ay
 | İkinci tur, adım 600 | 0,140068 | 1,241 dB |
 
 İkinci adayın bu testteki kaybı arttığı için uygulama ilk turdaki ağırlıkları kullanır. Bu sentetik kontrol gerçek kamera hareketini veya yüz ayrıntılarını temsil etmez.
+
+[Hareket netliği eğitimi ve seçim ölçütleri](hareket-netligi.md)
