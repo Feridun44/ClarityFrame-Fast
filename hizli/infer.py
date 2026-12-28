@@ -143,7 +143,7 @@ def onizleme_sonu(net, tip, ciftler, cihaz, keskin):
 
 
 def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., cip=True, paralel=False, onizleme=False, fp16=False,
-             cift=False, hedef=None, hareket=False):
+             cift=False, hedef=None, hareket=False, yuz_modeli=None):
     """`keskin` 0-1: görünümü sertleştirir. İndirilen videolarda orijinale benzerliği düşürdüğü için kapalıdır."""
     if cift and paralel:
         raise ValueError("Çift yönlü akış ve paralel akış birlikte kullanılamaz")
@@ -165,6 +165,10 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., cip=True, para
     kucult = "" if son == (3 * w, 3 * h) else f"{son[0]}:{son[1]}:"  # Model her zaman 3 kat büyütür.
     # Çıkış sonradan küçültülüyorsa sigma da o oranda büyür.
     keskin = (SIGMA * 3 * h / son[1], keskin) if keskin else None
+    detay = None
+    if yuz_modeli:
+        from hizli.yuz import YuzDetay
+        detay = YuzDetay(yuz_modeli)
     net, tip = yukle(model, cihaz, fp16)
     cuda = torch.device(cihaz).type == "cuda"
     if cuda:
@@ -226,7 +230,7 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., cip=True, para
         for sonuc in sonuclar:
             if hatalar:
                 raise hatalar[0]
-            cikan.put(sonuc)
+            cikan.put(detay(sonuc) if detay else sonuc)
             n += 1
             if n % 10 == 0:  # Uygulama ilerlemeyi bu satırdan okur.
                 print(f"sure={n / float(Fraction(hiz)):.3f}", flush=True)
@@ -264,6 +268,7 @@ if __name__ == "__main__":
     a.add_argument("--cift-yon", action="store_true", help="Önceki ve sonraki kareyle deneysel gürültü azaltma")
     a.add_argument("--hedef", type=int, help="Önizleme klibindeki kare numarası (0 tabanlı)")
     a.add_argument("--hareket", action="store_true", help="Hareket yönündeki bulanıklığı sınırlı azalt")
+    a.add_argument("--yuz-modeli", help="İsteğe bağlı yerel YuNet 2023mar ONNX dosyası")
     a = a.parse_args()
     calistir(a.girdi, a.cikti, a.model, a.cihaz, keskin=a.keskin, cip=not a.cipsiz, paralel=a.paralel, onizleme=a.onizleme, fp16=a.fp16,
-             cift=a.cift_yon, hedef=a.hedef, hareket=a.hareket)
+             cift=a.cift_yon, hedef=a.hedef, hareket=a.hareket, yuz_modeli=a.yuz_modeli)
