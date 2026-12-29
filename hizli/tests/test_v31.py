@@ -101,6 +101,11 @@ class DeblurTests(unittest.TestCase):
             np.testing.assert_array_equal(a, b)
         np.testing.assert_array_equal(next(v31.steady(iter(noisy[:1]))), noisy[0])
 
+    def test_map_accepts_every_frame_size(self):
+        for h, w in ((48, 64), (48, 66), (47, 65), (192, 426)):
+            frames = [np.random.default_rng(i).random((h, w), 'f')*255 for i in range(2)]
+            self.assertEqual(v3.exposure_map(frames).shape, (h, w))
+
     def test_crisp_keeps_mean_and_raises_contrast(self):
         a = self.bgr(self.sharp, 1)
         b = next(v31.crisp(iter(a), .15))

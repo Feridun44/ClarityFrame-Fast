@@ -79,7 +79,9 @@ def exposure_map(frames):
     frames = [tensors(y) if y.ndim == 2 else y for y in frames]
     mean = np.mean(frames, 0)
     h, w = mean.shape[:2]
-    small = cv.resize(mean, (max(w//4, 1), max(h//4, 1)), interpolation=cv.INTER_AREA)
+    # OpenCV takes at most four channels here unless the size divides evenly.
+    size = (max(w//4, 1), max(h//4, 1))
+    small = np.dstack([cv.resize(part, size, interpolation=cv.INTER_AREA) for part in (mean[..., :3], mean[..., 3:])])
     low, high = fineness_range(small, min(h, w)/12)
     directed = np.clip((.94-low/high)/.08, 0, 1).astype('f')
     return (1-sharp_map(frames))*cv.resize(directed, (w, h), interpolation=cv.INTER_LINEAR)
