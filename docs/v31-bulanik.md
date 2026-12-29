@@ -133,3 +133,33 @@ Codex yalnız akış girdisini temizleyerek nesne hatasını ölçtü (CRF 28 / 
 Titreme ölçülebilen 25 sahnenin 24'ünde azaldı, birinde aynı kaldı. V3 koşusu sırasında işlemcide başka işler de vardı, süreler kesin karşılaştırma değildir. Yüzlere, taşa ve yapraklara yakından bakıldığında V3 ile V3.1 gözle neredeyse ayırt edilemez. Küçük yüzlerde ikisi de gerçek görüntüden belirgin biçimde yumuşaktır.
 
 İlk koşu çöktü: harita, eni veya boyu 4'e bölünmeyen karelerde OpenCV'nin kanal sınırına takılıyordu. Ölçüm kliplerinin hepsi bölünebildiği için hata görülmemişti. Düzeltildi ve 426×192 testi eklendi.
+
+## Gerçek videolar
+
+360p girdi ile aynı videonun gerçek 4K veya 1080p sürümü. Bu videolar hiçbir eğitimde kullanılmadı. İlk dördü sınav videosudur. Son üçünde haritanın en çok çalıştığı 4 saniye bilerek seçildi, ortalama davranışı göstermezler. A bugünkü mod, B (V2 bölgesel) bu koşuda ölçülmedi.
+
+| Video | Süre | Haritanın değiştirdiği kare | SSIM A / V3 / V3.1 | Titreme A / V3 / V3.1 |
+|---|---:|---:|---:|---:|
+| Galata | 4 sn | %0 | 0,6673 / 0,6776 / 0,6785 | 0,126 / 0,121 / 0,110 |
+| Ortaköy | 4 sn | %0 | 0,8329 / 0,8392 / 0,8397 | 0,139 / 0,132 / 0,120 |
+| İsviçre | 7 sn | %0 | 0,8287 / 0,8353 / 0,8354 | 0,078 / 0,075 / 0,068 |
+| İnsanlar | 10 sn | %8 | 0,7783 / 0,7863 / 0,7872 | 0,189 / 0,170 / 0,153 |
+| faceend | 4 sn | %82 | 0,9440 / 0,9448 / 0,9447 | 0,460 / 0,431 / 0,362 |
+| canon | 4 sn | %99 | 0,8729 / 0,8815 / 0,8824 | 0,329 / 0,321 / 0,284 |
+| los | 4 sn | %100 | 0,8165 / 0,8300 / 0,8318 | 0,249 / 0,221 / 0,197 |
+
+V3.1 bugünkü moddan her videoda daha iyi. V3'e göre titreme her videoda %9–16 azalıyor, SSIM farkı ise −0,0001 ile +0,0018 arasında. Yapay bulanıklıktaki +0,022 kazanç gerçek videolara **taşınmadı**. 15 gerçek videodan örneklenen 150 anın 28'inde harita çalıştı. Yakından bakıldığında yüzlerde, saçta ve binalarda üç sürüm neredeyse aynı görünür. Saçta kalın yapay tutamlar üçünde de var.
+
+## Karar
+
+V3.1 deneysel kalır ve uygulamaya mod olarak **eklenmez**: gözle görülür kazanç yok, V3'ten yavaş, ağ dosyaları depoda değil. Dengeleme tek başına değerli görünüyor, çünkü harita çalışmadığında da titremeyi azaltıyor ve ağ gerektirmiyor. 30 ve 60 saniyelik ölçüm bu gerçek çiftlerde yapılmadı.
+
+| Hedef | Sonuç |
+|---|---|
+| Sürekli bulanıklıkta SSIM +0,015 | Yapay sınavda tuttu (+0,022), gerçek videoda tutmadı |
+| Normal videoda kayıp en çok 0,002 | Ortalamada tuttu, tek kliplerde −0,0049'a kadar kayıp var |
+| Gerçek ayrıntı hatası −%5 | Tutmadı, bant hatası normal kliplerde %0,3'ten az azaldı |
+| Titremede gerileme yok | Tuttu, azaldı |
+| Yanlış hizalamada düşük güven | Ölçü iyileşti, görüntüye yaramadığı için kapalı |
+| CRF 28/33 hizalama hatası −%20 | Tutmadı, en iyi −%5 |
+| Süre −%30 | Tutmadı, V3 aşamasında −%6 |
