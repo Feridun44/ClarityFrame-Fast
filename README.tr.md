@@ -10,24 +10,32 @@ ClarityFrame, düşük kaliteli videoyu kendi Mac'inizde 1080p'ye, 720p videoyu 
 
 ## Sonuçlar
 
-Gerçek 1080p videoya benzerlik, eğitim ve doğrulama kümelerinde olmayan, indirilmiş dört 360p videoda SSIM ile ölçüldü. Yüksek olan daha yakındır, 1.000 birebir aynı demektir. ClarityFrame burada **Doğal** görünümü kullanır.
+Gerçek 1080p videoya benzerlik, eğitim ve doğrulama kümelerinde olmayan, indirilmiş dört 360p videoda SSIM ile ölçüldü. Yüksek olan daha yakındır, 1.000 birebir aynı demektir. Uygulama her zaman **Maksimum Kalite** kullanır. **Doğal** yalın modeldir ve komut satırından kullanılır.
 
-| Video | ClarityFrame | realesrgan-x4plus | realesr-animevideov3 | Bikübik |
+| Video | Maksimum Kalite (uygulama) | Doğal | realesrgan-x4plus | realesr-animevideov3 | Bikübik |
+|---|---|---|---|---|---|
+| Galata | .679 | **.708** | .684 | .682 | .680 |
+| İnsanlar | .825 | **.849** | .792 | .815 | .831 |
+| Ortaköy | .827 | **.847** | .841 | .839 | .835 |
+| İsviçre | .822 | **.845** | .822 | .837 | .836 |
+| **Ortalama** | .788 | **.812** | .785 | .793 | .795 |
+
+**Maksimum Kalite SSIM'de bikübiğin altında kalır.** İnce ayrıntının kontrastını artırır, SSIM ise tam yerinde olmayan ayrıntıyı cezalandırır. İnce ayrıntı miktarında orijinale en yakın olan odur. Aynı karelerde ölçüldü:
+
+| | Orijinal | Maksimum Kalite | Doğal | Bikübik |
 |---|---|---|---|---|
-| Galata | **.708** | .684 | .682 | .680 |
-| İnsanlar | **.849** | .792 | .815 | .831 |
-| Ortaköy | **.847** | .841 | .839 | .835 |
-| İsviçre | **.845** | .822 | .837 | .836 |
-| **Ortalama** | **.812** | .785 | .793 | .795 |
+| İnce ayrıntı, orijinale oranı | %100 | %109 | %82 | %64 |
 
-ClarityFrame, Apple M2'de 360p videoda kare başına yaklaşık 0,2 saniye sürer. realesrgan-x4plus aynı bilgisayarda kare başına yaklaşık 7 saniye sürdü.
+Bu sayı ayrıntının ne kadar olduğunu söyler, doğru olup olmadığını söylemez. Kaynağa benzerlik net görünümden önemliyse Doğal'ı kullanın.
+
+Apple M2'de 360p videoda Maksimum Kalite kare başına yaklaşık 0,4 saniye, Doğal yaklaşık 0,2 saniye sürer. realesrgan-x4plus aynı bilgisayarda kare başına yaklaşık 7 saniye sürdü.
 
 **Ne beklemelisiniz**
 
 - Sıkıştırmanın sildiği ayrıntı geri gelmez. Yüzler, taşlar ve küçük yazılar orijinalden yumuşak kalır.
 - **Keskin** görünüm kenarları sertleştirir ama gerçek ayrıntı eklemez. Aynı dört videoda ortalaması .791'dir, bikübiğin biraz altındadır.
 - 144p ve 240p kaynaklar bulanık kalır. Bikübiğe göre kazanç orada küçüktür.
-- realesrgan-x4plus çoğu zaman daha keskin görünür. Ancak ayrıntı uydurur veya siler, bu yüzden buradaki puanı daha düşüktür.
+- realesrgan-x4plus çoğu zaman daha keskin görünür. Ancak ayrıntı uydurur veya siler, bu yüzden buradaki puanı Doğal'dan düşüktür.
 - Ölçüm küçüktür: dört video, her birinden sekiz kare ve iki ücretsiz araç. Ölçüm videoları bu depoda yoktur.
 
 ## Kurulum
@@ -85,13 +93,13 @@ Depodaki modeller (`models/hizli.pt`, `models/detay5.pt`, `models/detay6.pt`, `m
 2. Desteklenen videolarda 1080p veya 4K seçin. Kısa kenar en fazla 720 piksel olmalı. [Model kurulumu ve sınırlar](docs/tek-kalite.md).
 3. **Kaliteyi Artır** düğmesine basın. Sahne raporunu inceleyip MP4 dosyasını indirin.
 
-Aşağıdaki süreler eski temel modelin M2 ölçümleridir. Otomatik işlem daha uzun sürer.
+Maksimum Kalite'nin fansız bir Apple M2'deki dışa aktarma süreleri. Modellerin yüklenmesi yarım dakikaya kadar ekler.
 
 | Kaynak | Çıktı | Kare başına süre | 30 fps'lik bir dakika |
 |---|---|---|---|
-| 360p'ye kadar | 1080p | 0,2 sn | 6 dakika |
-| 480p | 1080p | 0,3 sn | 10 dakika |
-| 720p | 4K (2160p) | 0,9 sn | 27 dakika |
+| 360p | 1080p | 0,4 sn | 11 dakika |
+| 480p | 1080p | 0,4 sn | 13 dakika |
+| 720p | 4K (2160p) | 2,9 sn | 86 dakika |
 
 480p ile 720p arasındaki boyutlar üç katına çıkar. Yapay zekâ modu 720p'den büyük videoları kabul etmez.
 
