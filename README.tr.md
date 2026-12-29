@@ -129,7 +129,7 @@ Keskin görünüm için `--keskin 0.4` ekleyin. 0 ile 1 arasını kabul eder.
 
 Model kareleri sırayla okur ve önceki karelerden öğrendiğini sonrakilere taşır. Optik akış önceki kareleri şimdiki kareyle hizalar. Böylece bir karede görünen ayrıntı sonrakine yardım edebilir. Kod `hizli/` klasöründedir.
 
-Eğitimde yalnızca Wikimedia Commons'taki açık lisanslı videolar kullanıldı: 25'i eğitim, 6'sı doğrulama için. Düşük kaliteli eşleri, orijinaller küçültülüp bulanıklaştırılarak ve sıkıştırılarak üretildi.
+Temel modelin eğitiminde yalnızca Wikimedia Commons'taki açık lisanslı videolar kullanıldı: 25'i eğitim, 6'sı doğrulama için. Düşük kaliteli eşleri, orijinaller küçültülüp bulanıklaştırılarak ve sıkıştırılarak üretildi.
 
 ## Geliştirme
 
@@ -143,9 +143,15 @@ Eski komut satırı motorları [docs/eski-motorlar.md](docs/eski-motorlar.md) sa
 
 ## Lisans
 
-Kod ve `models/hizli.pt` [MIT lisanslıdır](LICENSE). React, React DOM ve Scheduler da MIT lisanslıdır ([THIRD_PARTY.txt](THIRD_PARTY.txt)). FFmpeg pakete dahil değildir.
+Kod ve `models/` klasöründeki tüm ağırlıklar [MIT lisanslıdır](LICENSE). React, React DOM ve Scheduler da MIT lisanslıdır ([THIRD_PARTY.txt](THIRD_PARTY.txt)). FFmpeg pakete dahil değildir.
 
-Eğitim videoları CC BY veya CC0 lisanslıdır. Sahipleri [docs/egitim-videolari.md](docs/egitim-videolari.md) dosyasında listelenir.
+Eğitim malzemesi depoda yer almaz ve kendi koşullarına tabidir:
+
+- Videolar: CC BY veya CC0. Sahipleri [manzara ve çevre](docs/egitim-videolari.md), [hareketli yüzler](docs/detail4.md) ve [animasyon](docs/animasyon2.md) belgelerinde listelenir.
+- Portre fotoğrafları: CC BY, CC0 veya [NASA görsel kullanım koşulları](https://www.nasa.gov/nasa-brand-center/images-and-media/). [Tam liste](docs/detail3-sources.md). NASA bu projeyi desteklemez veya onaylamaz.
+- Yazı ve işaretler: Noto Sans ile çizildi, SIL OFL 1.1.
+
+Real-ESRGAN ayrı indirilir ve [kendi lisansına](https://github.com/xinntao/Real-ESRGAN/blob/master/LICENSE) tabidir.
 
 Kıyas görseli şu videolardan kırpılıp boyutlandırılarak, sıkıştırılarak ve büyütülerek üretildi:
 

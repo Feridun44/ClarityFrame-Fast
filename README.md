@@ -129,7 +129,7 @@ Two variables change the default locations: `CF_FAST_PYTHON` for the Python with
 
 The model reads frames in order and carries what it learned from earlier frames forward. Optical flow lines those earlier frames up with the current one, so detail visible in one frame can help the next. The code is in `hizli/`.
 
-Training used only openly licensed video from Wikimedia Commons: 25 videos for training and 6 for validation. The low quality versions were made by shrinking, blurring and compressing the originals.
+The base model was trained only on openly licensed video from Wikimedia Commons: 25 videos for training and 6 for validation. The low quality versions were made by shrinking, blurring and compressing the originals.
 
 ## Development
 
@@ -143,9 +143,15 @@ Older command line engines are described in [docs/eski-motorlar.md](docs/eski-mo
 
 ## License
 
-The code and `models/hizli.pt` are under the [MIT License](LICENSE). React, React DOM and Scheduler are also MIT ([THIRD_PARTY.txt](THIRD_PARTY.txt)). FFmpeg is not included.
+The code and all weights in `models/` are under the [MIT License](LICENSE). React, React DOM and Scheduler are also MIT ([THIRD_PARTY.txt](THIRD_PARTY.txt)). FFmpeg is not included.
 
-The training videos are under CC BY or CC0. Their authors are listed in [docs/egitim-videolari.md](docs/egitim-videolari.md).
+The training material is not included. It is under its own terms:
+
+- Videos: CC BY or CC0. Authors are listed for [landscapes and scenes](docs/egitim-videolari.md), [moving faces](docs/detail4.md) and [animation](docs/animasyon2.md).
+- Portrait photos: CC BY, CC0 or [NASA media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/). See the [full list](docs/detail3-sources.md). NASA does not endorse this project.
+- Text and signs: drawn with Noto Sans, SIL OFL 1.1.
+
+Real-ESRGAN is a separate download with [its own license](https://github.com/xinntao/Real-ESRGAN/blob/master/LICENSE).
 
 Comparison image: frames cropped, resized, compressed and upscaled from these videos.
 
