@@ -8,10 +8,7 @@ function App() {
   const [en, language] = useState(false),
     t = (tr, english) => (en ? english : tr);
   const [clip, setClip] = useState(null),
-    [strength, level] = useState(60),
-    [scale, resize] = useState(1),
-    [mode, pick] = useState("basic"),
-    [sharp, sharpen] = useState(false);
+    [uhd, setUhd] = useState(false);
   const [time, seek] = useState(0),
     [split, divide] = useState(50),
     [frames, show] = useState([]);
@@ -20,11 +17,19 @@ function App() {
     [ready, done] = useState(false);
   const [progress, report] = useState(0),
     [drag, highlight] = useState(false);
+  const [scenes, setScenes] = useState([]);
   const input = useRef(null);
-  const ai = mode === "fast";
-  const short = clip?.fast && Math.min(...clip.fast);
-  const target = !short ? "1080p / 4K" : short === 2160 ? "4K" : short + "p";
-  const options = ai ? "m=fast&k=" + +sharp : "s=" + strength + "&x=" + scale;
+  const ai = Boolean(clip?.fast);
+  const automatic = ai && clip.automatic;
+  const scale = clip && Math.min(clip.width, clip.height) <= 540 ? 2 : 1;
+  const options = automatic
+    ? "m=fast&k=4" + (uhd ? "&uhd=1" : "")
+    : ai
+      ? "m=fast&k=0"
+      : "s=" +
+        (clip && Math.min(clip.width, clip.height) > 720 ? 15 : 35) +
+        "&x=" +
+        scale;
   async function post(route, body) {
     const response = await fetch(route, { method: "POST", body });
     if (!response.ok) throw Error();
@@ -39,7 +44,8 @@ function App() {
       const info = await post("upload", file);
       show([]);
       seek(0);
-      if (!info.fast) pick("basic");
+      setUhd(false);
+      setScenes([]);
       setClip({ ...info, id: Date.now(), name: file.name });
     } catch {
       fail(true);
@@ -89,7 +95,8 @@ function App() {
       600,
     );
     try {
-      await post("export?" + options);
+      const result = await post("export?" + options);
+      setScenes(result.scenes || []);
       done(true);
     } catch {
       fail(true);
@@ -213,119 +220,78 @@ function App() {
           )}
         </section>
         <aside>
-          <h3>{t("Netleştirme", "Enhancement")}</h3>
-          <small>{t("İŞLEM MODU", "MODE")}</small>
-          {[
-            ["basic", t("Hızlı", "Fast"), "FFmpeg"],
-            ["fast", t("Yapay zekâ", "AI"), target],
-          ].map(([key, name, note]) => (
-            <button
-              key={key}
-              className={"mode " + (mode === key ? "active" : "")}
-              aria-pressed={mode === key}
-              disabled={!!busy || (key === "fast" && !clip?.fast)}
-              onClick={() => {
-                if (mode === key) return;
-                pick(key);
-                show([]);
-                done(false);
-              }}
-            >
-              {name} <span>{note}</span>
-            </button>
-          ))}
-          <div className="mode">
-            Ultra <span>{t("Yakında", "Planned")}</span>
-          </div>
-          {clip && !clip.fast && (
-            <p className="note">
-              {t(
-                "Yapay zekâ modu için kısa kenarı en fazla 720 piksel olan bir video ve kurulu model gerekir.",
-                "AI mode needs a video with a short side of 720 pixels or less and an installed model.",
-              )}
-            </p>
-          )}
-          {ai && (
-            <p className="note">
-              {t(
-                "Kayıp ayrıntılar birebir geri gelmez. Önizleme birkaç saniye sürer. Dışa aktarma videonun kendisinden çok daha uzun sürer.",
-                "Lost detail does not come back exactly. A preview takes seconds; exporting takes much longer than the video itself.",
-              )}
-            </p>
-          )}
-          {ai && (
+          <h3>{t("Otomatik iyileştirme", "Automatic enhancement")}</h3>
+          <p className="note">
+            {!clip || automatic
+              ? t(
+                  "Hareket bulanıklığını ve titreşimi azaltmak için komşu kareler hizalanır. Üretilen ayrıntılar kaynaktan farklı olabilir.",
+                  "Neighboring frames are aligned to reduce motion blur and flicker. Generated details may differ from the source.",
+                )
+              : ai
+                ? t(
+                    "Sahne modelleri eksik. Yerel büyütme modeli kullanılacak.",
+                    "Scene models missing. Using the local upscaler.",
+                  )
+                : t(
+                    "Yapay zekâ kullanılamıyor veya kısa kenar 720 pikseli aşıyor. FFmpeg ile temel düzeltme uygulanacak.",
+                    "AI unavailable or short side above 720 pixels. Using basic FFmpeg correction.",
+                  )}
+          </p>
+          {automatic && (
             <>
-              <small>{t("GÖRÜNÜM", "LOOK")}</small>
+              <small>{t("ÇIKTI ÇÖZÜNÜRLÜĞÜ", "OUTPUT RESOLUTION")}</small>
               <div className="sizes">
-                {[false, true].map((x) => (
+                {[false, true].map((high) => (
                   <button
-                    key={+x}
-                    className={sharp === x ? "active" : ""}
-                    aria-pressed={sharp === x}
+                    key={String(high)}
+                    className={uhd === high ? "active" : ""}
+                    aria-pressed={uhd === high}
                     disabled={!!busy}
                     onClick={() => {
-                      if (sharp === x) return;
-                      sharpen(x);
-                      show([]);
+                      if (uhd === high) return;
+                      setUhd(high);
                       done(false);
+                      show([]);
+                      setScenes([]);
                     }}
                   >
-                    {x ? t("Keskin", "Sharp") : t("Doğal", "Natural")}
+                    {high ? "4K" : "1080p"}
                   </button>
                 ))}
               </div>
-              {sharp && (
-                <p className="note">
-                  {t(
-                    "Kenarlar daha sert görünür ama sonuç orijinale daha az benzer.",
-                    "Edges look harder, but the result is less like the original.",
-                  )}
-                </p>
-              )}
             </>
           )}
-          <label hidden={ai}>
-            <div className="row">
-              {t("Keskinlik", "Sharpness")}
-              <output>{strength}%</output>
-            </div>
-            <input
-              type="range"
-              value={strength}
-              disabled={!!busy}
-              onChange={(e) => {
-                level(+e.target.value);
-                done(false);
-              }}
-            />
-          </label>
-          <small hidden={ai}>{t("ÇIKTI BOYUTU", "OUTPUT SIZE")}</small>
-          <div className="sizes" hidden={ai}>
-            {[1, 2].map((x) => (
-              <button
-                key={x}
-                className={scale === x ? "active" : ""}
-                disabled={!!busy}
-                onClick={() => {
-                  resize(x);
-                  done(false);
-                }}
-              >
-                {x === 1 ? t("Orijinal", "Original") : "2× Lanczos"}
-              </button>
-            ))}
-          </div>
           <div className="row meta">
             MP4 · H.264
             <span>
               {clip &&
                 (ai
-                  ? clip.fast.join(" × ")
+                  ? (automatic ? clip.sizes8[Number(uhd)] : clip.fast).join(
+                      " × ",
+                    )
                   : Math.floor((clip.width * scale) / 2) * 2 +
                     " × " +
                     Math.floor((clip.height * scale) / 2) * 2)}
             </span>
           </div>
+          {ready && scenes.length > 0 && (
+            <details className="selection">
+              <summary>
+                {t("Sahne raporu", "Scene report")} · {scenes.length}
+              </summary>
+              {scenes.map((s) => (
+                <p key={s.first}>
+                  {t("Kare", "Frame")} {s.first + 1} ·{" "}
+                  {s.model === "anime" ? "AnimeVideo" : "ClarityFrame"}
+                  <br />
+                  {t("Gürültü tahmini", "Estimated noise")} {s.noise} ·{" "}
+                  {s.texture
+                    ? t("Ayrıntı ağı etkin", "Detail network active")
+                    : t("Kaynak renkleri", "Source colors")}
+                </p>
+              ))}
+            </details>
+          )}
           {ready ? (
             <a className="primary" href="result" download>
               {t("MP4 indir", "Download MP4")} ↓
@@ -338,7 +304,7 @@ function App() {
             >
               {busy === "encode"
                 ? progress + "%"
-                : t("Dışa aktar", "Export video")}{" "}
+                : t("Kaliteyi Artır", "Enhance video")}{" "}
               ↗
             </button>
           )}

@@ -14,7 +14,11 @@ FF = ['ffmpeg', '-nostdin', '-v', 'error', '-protocol_whitelist', 'file',
 HERE = Path(__file__).resolve().parent
 FAST_PYTHON = Path(os.environ.get('CF_FAST_PYTHON') or Path.home() / 'tools/clarity-env/bin/python')
 FAST_MODEL = Path(os.environ.get('CF_FAST_MODEL') or HERE / 'models/hizli.pt').absolute()
+DETAIL_MODEL = Path(os.environ.get('CF_DETAIL_MODEL') or HERE / 'models/detay5.pt').absolute()
 FAST_PLATFORM = sys.platform == 'darwin'  # Runs on the Apple GPU.
+DETAIL6_MODEL = HERE / 'models/detay6.pt'
+DETAIL7_MODEL = HERE / 'models/detay7.pt'
+DETAIL8_MODEL = HERE / 'models/detay8.pt'
 FAST_CONTEXT = 9  # Earlier frames the preview feeds the model, which carries detail over time.
 
 
@@ -189,9 +193,12 @@ def fast_size(info):
     return model_output(info['width'], info['height'])
 
 
-def run(command, update, **options):
+def run(command, update, *, selections=None, **options):
     with subprocess.Popen(command, stdout=subprocess.PIPE, text=True, **options) as process:
         for line in process.stdout:
+            if selections is not None and line.startswith('scene='):
+                selections.append(json.loads(line[6:]))
+                continue
             seconds = update_time(line)
             if seconds is not None:
                 update(seconds)
@@ -208,11 +215,70 @@ def update_time(line):
     return None
 
 
-def fast_export(path: Path, target: Path, update, sharp=False):
+D9 = Path(os.environ.get('CF_REAL_ESRGAN') or Path.home() / 'tools/realesrgan').absolute()
+
+
+TEXTURE_MODEL = HERE / 'models/texture.pt'
+AUTO_MODEL = HERE / 'models/tek.pt'
+ANIM2_MODEL = HERE / 'models/animasyon2.pt'
+ANIMATIONS = ('animation', 'animation-4k', 'animation2', 'animation2-4k')
+
+
+MAXIMUM = ('maximum', 'maximum-4k')
+
+
+def animation_available():
+    return os.access(D9 / 'realesrgan-ncnn-vulkan', os.X_OK) and all(
+        (D9 / 'models' / ('realesr-animevideov3-x4.' + ext)).is_file() for ext in ('param', 'bin'))
+
+
+def detail9_available():
+    return os.access(D9 / 'realesrgan-ncnn-vulkan', os.X_OK) and all(
+        (D9 / 'models' / ('realesrgan-x4plus.' + ext)).is_file() for ext in ('param', 'bin'))
+
+
+def fast_export(path: Path, target: Path, update, sharp=False, *, coreml=True):
     if not fast_size(probe(path)):
         raise ValueError('AI mode unavailable')
+    if sharp in MAXIMUM:
+        if not animation_available() or not AUTO_MODEL.is_file():
+            raise ValueError('Missing Maximum Quality runtime')
+        selections = []
+        run([str(FAST_PYTHON), '-m', 'hizli.maximum', str(Path(path).absolute()),
+             str(Path(target).absolute()), '2160' if sharp.endswith('-4k') else '1080'],
+            update, cwd=HERE, selections=selections)
+        return selections
+    if sharp in ANIMATIONS:
+        if not animation_available():
+            raise ValueError('Missing AnimeVideo v3 runtime')
+        learned = sharp.startswith('animation2')
+        if learned and not ANIM2_MODEL.is_file():
+            raise ValueError('Missing animation deblur weights')
+        return run([str(FAST_PYTHON), '-m', 'hizli.animation', str(Path(path).absolute()),
+                    str(Path(target).absolute()), '2160' if sharp.endswith('-4k') else '1080']
+                   + ([str(ANIM2_MODEL)] if learned else []),
+                   update, cwd=HERE)
+    if sharp == 'detail9':
+        if not detail9_available():
+            raise ValueError('Missing Detail 9 runtime')
+        return run([str(FAST_PYTHON), '-m', 'hizli.detail9', str(Path(path).absolute()),
+                    str(Path(target).absolute())], update, cwd=HERE)
+    models = {'detail': DETAIL_MODEL, 'detail6': DETAIL6_MODEL, 'detail7': DETAIL7_MODEL,
+              'detail8': DETAIL7_MODEL, 'detail8-4k': DETAIL7_MODEL}
+    model = models.get(sharp, FAST_MODEL)
+    flags = ['--keskin', '0.4'] if sharp else []
+    if sharp in models:
+        flags = ['--detay'] + ([] if coreml else ['--cipsiz'])
+    if sharp in ('detail8', 'detail8-4k'):
+        if not DETAIL8_MODEL.is_file():
+            raise ValueError('Missing Detail 8 weights')
+        flags.extend(['--detay8', str(DETAIL8_MODEL)])
+        if sharp == 'detail8-4k':
+            flags.append('--uhd')
+    if not model.is_file():
+        raise ValueError('Missing model')
     run([str(FAST_PYTHON), '-m', 'hizli.infer', str(Path(path).absolute()), str(Path(target).absolute()),
-         '--model', str(FAST_MODEL)] + (['--keskin', '0.4'] if sharp else []), update, cwd=HERE)
+         '--model', str(model)] + flags, update, cwd=HERE)
 
 
 def fast_frame(path, second, sharp=False):
@@ -226,21 +292,30 @@ def fast_frame(path, second, sharp=False):
         second = last_frame_time(path)
     last = frame_at(times, second)
     first = max(0, last - FAST_CONTEXT)
+    ahead = int(sharp in ('detail8', 'detail8-4k'))
+    if sharp == 'detail9':
+        first, ahead = max(0, last - 2), 2
+    if sharp in ANIMATIONS:
+        first, ahead = max(0, last - 1), 1
+    if sharp in MAXIMUM:
+        first, ahead = max(0, last - 4), 4
     seek = ['-ss', f'{max(0, times[first] - 0.001):.6f}'] if timed else []
     pick = '' if timed else f'select=gte(n\\,{first}),'
     with tempfile.TemporaryDirectory() as folder:
         part, big = Path(folder) / 'part.mkv', Path(folder) / 'big.mp4'
         # The model sees the frames one after another, so their real spacing does not matter here.
         subprocess.run(FF + seek + ['-i', str(path), '-map', '0:V:0',
-            '-vf', pick + 'settb=1/30,setpts=N,fps=30', '-frames:v', str(last - first + 1),
+            '-vf', pick + 'settb=1/30,setpts=N,fps=30', '-frames:v', str(last - first + 1 + ahead),
             '-c:v', 'libx264', '-qp', '0', '-preset', 'ultrafast', str(part)], check=True, timeout=60)
         fast_export(part, big, lambda seconds: None, sharp)
+        if ahead:
+            return still(['-i', str(big)], f"select=eq(n\\,{last-first}),scale='min(iw,1600)':-2")
         return still(['-i', str(big)], "reverse,scale='min(iw,1600)':-2")
 
 
 def export(path: Path, target: Path, strength, scale, update):
     command = FF + ['-i', str(path), '-map', '0:V:0', '-map', '0:a:0?',
         '-vf', filters(strength, scale), '-c:v', 'libx264', '-preset', 'fast',
-        '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k',
+        '-crf', '14', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k',
         '-movflags', '+faststart', '-progress', 'pipe:1', '-n', str(target)]
     run(command, update)

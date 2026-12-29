@@ -149,6 +149,26 @@ class FastTests(unittest.TestCase):
                 engine.fast_frame(clip, 0.2, True)
             self.assertEqual([c[-2:] == ['--keskin', '0.4'] for c in seen], [False, True, True])
             self.assertNotIn('--keskin', seen[0])
+            with mock.patch.object(engine, 'run') as run:
+                engine.fast_export(clip, Path(folder) / 'd.mp4', lambda _: None, 'detail')
+                args = run.call_args.args[0]
+                self.assertIn('--detay', args)
+                self.assertNotIn('--keskin', args)
+                self.assertIn(str(engine.DETAIL_MODEL), args)
+                self.assertNotIn('--cipsiz', args)
+                engine.fast_export(clip, Path(folder) / 'd.mp4', lambda _: None, 'detail', coreml=False)
+                self.assertEqual(run.call_args.args[0], args + ['--cipsiz'])
+                engine.fast_export(clip, Path(folder) / 'd.mp4', lambda _: None, 'detail6')
+                self.assertEqual(run.call_args.args[0], args[:-2] + [str(engine.DETAIL6_MODEL), '--detay'])
+                engine.fast_export(clip, Path(folder) / 'd.mp4', lambda _: None, 'detail7')
+                self.assertEqual(run.call_args.args[0], args[:-2] + [str(engine.DETAIL7_MODEL), '--detay'])
+                for mode in ('detail8', 'detail8-4k'):
+                    engine.fast_export(clip, Path(folder) / 'd.mp4', lambda _: None, mode)
+                    expected = args[:-2] + [str(engine.DETAIL7_MODEL), '--detay', '--detay8', str(engine.DETAIL8_MODEL)]
+                    self.assertEqual(run.call_args.args[0], expected + (['--uhd'] if mode.endswith('4k') else []))
+                for baseline in seen:
+                    self.assertIn(str(engine.FAST_MODEL), baseline)
+                    self.assertNotIn('--detay', baseline)
 
     def test_large_source_is_refused(self):
         with tempfile.TemporaryDirectory() as folder, fake_model(folder):

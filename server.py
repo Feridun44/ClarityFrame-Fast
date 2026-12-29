@@ -53,6 +53,16 @@ class Handler(BaseHTTPRequestHandler):
         route = url.path.split('/', 2)[2]
         params = parse_qs(url.query)
         sharp = params.get('k') == ['1']
+        if params.get('k') == ['4']:
+            sharp = 'maximum-4k' if params.get('uhd') == ['1'] else 'maximum'
+        if params.get('k') == ['3']:
+            sharp = 'animation2' if params.get('v') == ['2'] else 'animation'
+            if params.get('uhd') == ['1']:
+                sharp += '-4k'
+        if params.get('k') == ['2']:
+            sharp = {'6': 'detail6', '7': 'detail7', '8': 'detail8', '9': 'detail9'}.get(params.get('v', [''])[0], 'detail')
+            if sharp == 'detail8' and params.get('uhd') == ['1']:
+                sharp = 'detail8-4k'
         try:
             if self.command == 'GET':
                 if route in ('', 'app.js', 'app.css'):
@@ -110,7 +120,15 @@ class Handler(BaseHTTPRequestHandler):
                     remaining -= len(block)
             info = engine.probe(incoming)
             incoming.replace(source)
-            self.reply(info | dict(fast=engine.fast_size(info)))
+            self.reply(info | dict(fast=engine.fast_size(info), detail=engine.DETAIL_MODEL.is_file(),
+                                   detail6=engine.DETAIL6_MODEL.is_file(),
+                                   detail7=engine.DETAIL7_MODEL.is_file(),
+                                   sizes8=[engine.resized(info['width'], info['height'], n) for n in (1080, 2160)],
+                                   animation=engine.animation_available(),
+                                   automatic=engine.animation_available() and engine.AUTO_MODEL.is_file(),
+                                   animation2=engine.animation_available() and engine.ANIM2_MODEL.is_file(),
+                                   detail9=engine.detail9_available(),
+                                   detail8=engine.DETAIL7_MODEL.is_file() and engine.DETAIL8_MODEL.is_file()))
         finally:
             incoming.unlink(missing_ok=True)
 
@@ -123,15 +141,21 @@ class Handler(BaseHTTPRequestHandler):
             global progress
             progress = min(99, int(100 * seconds / duration))
 
+        result = True
         temp = target.with_name('processing.mp4')
         temp.unlink(missing_ok=True)
         if params.get('m') == ['fast']:
-            engine.fast_export(source, temp, update, sharp)
+            if sharp in ('detail', 'detail6', 'detail7', 'detail8', 'detail8-4k') and params.get('coreml') == ['0']:
+                engine.fast_export(source, temp, update, sharp, coreml=False)
+            else:
+                selections = engine.fast_export(source, temp, update, sharp)
+                if sharp in engine.MAXIMUM:
+                    result = dict(scenes=selections)
         else:
             engine.export(source, temp, int(params['s'][0]), int(params['x'][0]), update)
         temp.replace(target)
         progress = 100
-        self.reply(True)
+        self.reply(result)
 
 
 if __name__ == '__main__':

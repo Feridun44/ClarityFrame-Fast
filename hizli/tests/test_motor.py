@@ -74,7 +74,11 @@ class MotorTest(unittest.TestCase):
         self.assertEqual(self.karsilastir(Yanlis).cagri, 1)
 
     def test_missing_package_or_short_video_uses_the_gpu(self):
-        net = ag()
+        from hizli.detail5 import Detail5
+        for net in (ag(), Detail5()):
+            self.eksik_paket(net)
+
+    def eksik_paket(self, net):
         with mock.patch.dict(sys.modules, {"coremltools": None}):
             self.assertIsNone(motor.kur(net, 48, 64, 1000, "mps"))
         with mock.patch.object(motor, "NeuralEngine") as n:
@@ -112,10 +116,12 @@ class MotorTest(unittest.TestCase):
             with mock.patch.object(infer, "kur", return_value=m) as kur:
                 infer.calistir(t / "a.mp4", t / "b.mp4", t / "m.pt", cihaz="cpu")
                 infer.calistir(t / "a.mp4", t / "c.mp4", t / "m.pt", cihaz="cpu", cip=False)
-            self.assertEqual(kur.call_count, 1)
-            self.assertEqual(m.cagri, 10)
+                infer.calistir(t / "a.mp4", t / "d.mp4", t / "m.pt", cihaz="cpu", doku=True)
+                infer.calistir(t / "a.mp4", t / "e.mp4", t / "m.pt", cihaz="cpu", doku=True, cip=False)
+            self.assertEqual(kur.call_count, 2)
+            self.assertEqual(m.cagri, 20)
             self.assertAlmostEqual(kur.call_args.args[3], 10, delta=1)
-            for ad in "bc":
+            for ad in "bcde":
                 self.assertEqual({x["codec_type"]: x["nb_read_frames"] for x in bilgi(t / f"{ad}.mp4")}["video"], "10")
 
     @unittest.skipUnless(sys.platform == "darwin" and importlib.util.find_spec("coremltools"), "coremltools yok")

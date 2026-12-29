@@ -47,8 +47,9 @@ class NeuralEngine:
 
 
 def kur(net, h, w, kare_sayisi, cihaz):
-    """Kullanılabiliyorsa çipi hazırlar, yoksa None döner. Alt sınıfların ek katmanlarını `akit` bilmez."""
-    if cihaz != "mps" or kare_sayisi < EN_AZ_KARE or type(net) is not AkisliAg:
+    """Kullanılabiliyorsa çipi hazırlar, yoksa None döner. Diğer alt sınıfların ek katmanlarını `akit` bilmez."""
+    from hizli.detail5 import Detail5
+    if cihaz != "mps" or kare_sayisi < EN_AZ_KARE or type(net) not in (AkisliAg, Detail5):
         return None
     try:
         return NeuralEngine(net, h, w)
@@ -67,9 +68,16 @@ def akit(net, tip, kareler, cihaz, keskin, motor):
     çip sıradaki karenin gövdesini hesaplarken ekran kartında çalışır.
     """
     from hizli.infer import sekiz_bit
+    from hizli.detail4 import Detail4
+    from hizli.detail5 import Detail5
 
     def son(x, durum):
-        return sekiz_bit(net.son(x, durum), keskin)
+        y = net.son(x, durum)
+        if isinstance(net, Detail4):
+            y = net.enhance(x, durum, y)
+        if isinstance(net, Detail5):
+            y = net.mix(torch.cat((x, durum), 1), y)
+        return sekiz_bit(y, keskin)
 
     onceki, durum, bekleyen, ilk = None, None, None, True
     for kare in kareler:

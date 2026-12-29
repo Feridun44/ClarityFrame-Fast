@@ -12,8 +12,7 @@ body {
 header,
 .row,
 main,
-.sizes,
-.mode {
+.sizes {
   display: flex;
   align-items: center;
   gap: 16px;
@@ -189,17 +188,6 @@ small {
   font-size: 12px;
   line-height: 1.5;
 }
-.mode {
-  width: 100%;
-  background: none;
-  justify-content: space-between;
-  padding: 13px;
-  border: var(--border);
-  border-radius: 9px;
-  color: #9197a0;
-  margin: 8px 0;
-}
-.mode span,
 .meta,
 .timeline {
   font-size: 12px;
@@ -253,4 +241,17 @@ p[role] {
   section {
     padding: 14px;
   }
+}
+
+.selection {
+  font-size: 13px;
+  max-height: 190px;
+  overflow: auto;
+  margin-bottom: 14px;
+}
+.selection summary {
+  cursor: pointer;
+}
+.selection p {
+  line-height: 1.6;
 }
