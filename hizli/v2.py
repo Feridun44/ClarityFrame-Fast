@@ -4,6 +4,7 @@ from itertools import islice
 import numpy as np
 import cv2 as cv
 from hizli.v2_geometry import register, dense, reconstruct
+from hizli.v3_phase import information
 
 SCALES = (8,16,32,64,128)
 WINDOWS = (3,5,7,11,15,25,49)
@@ -85,7 +86,7 @@ def align(a,b,subpixel=True):
     return f,r,aligned,trust,error
 
 
-def rank(y,refs, *,subpixel=True,top=3,attention=False,scales=SCALES):
+def rank(y,refs, *,subpixel=True,top=3,attention=False,scales=SCALES,aligner=None):
     origin = maps(y,scales)
     rows = []
     seen = set()
@@ -94,7 +95,7 @@ def rank(y,refs, *,subpixel=True,top=3,attention=False,scales=SCALES):
         if token in seen:
             continue
         seen.add(token)
-        result = align(y,other,subpixel)
+        result = (aligner or align)(y,other,subpixel)
         if result is None:
             continue
         f,r,a,trust,error = result
@@ -122,8 +123,10 @@ def rank(y,refs, *,subpixel=True,top=3,attention=False,scales=SCALES):
     return chosen,origin
 
 
-def planes(y,refs,top=3,subpixel=True,attention=False,scales=SCALES):
-    rows,info = rank(y,refs,subpixel=subpixel,top=top,attention=attention,scales=scales)
+def planes(y,refs,top=3,subpixel=True,attention=False,scales=SCALES,measure='phase',aligner=None):
+    if measure not in ('phase','information'):
+        raise ValueError(measure)
+    rows,info = rank(y,refs,subpixel=subpixel,top=top,attention=attention,scales=scales,aligner=aligner)
     zeros = np.zeros_like(y)
     info.update({name:zeros.copy() for name in ('reference','motion','occlusion','coverage',
                  'diversity','count','error','reliability','flow_x','flow_y')})
@@ -152,6 +155,12 @@ def planes(y,refs,top=3,subpixel=True,attention=False,scales=SCALES):
     info['error'] /= total+.001
     info['diversity'] /= total+.001
     info['reliability'] = np.clip(total,0,1)*np.clip(info['diversity']*3,0,1)
+    if measure=='information':
+        # The mean distance to the pixel grid cannot see that frames repeat a phase.
+        seen = information(np.stack([r[2] for r in rows]),
+                           np.stack([r[5]*(r[-1]>.01) for r in rows]),step=8 if min(y.shape)>=256 else 4,only=('diversity',))
+        info.update(seen)
+        info['reliability'] = np.clip(total,0,1)*np.clip(seen['diversity']/.6,0,1)
     return info, np.clip(aligned_band/(.35+total),-12,12), obs,flows,trust
 
 
@@ -230,10 +239,10 @@ class Memory:
                 yield t-index,other
 
 
-def temporal(image,prev,y,last):
+def temporal(image,prev,y,last,aligner=None):
     if prev is None:
         return image
-    result = align(y,last)
+    result = (aligner or align)(y,last)
     if result is None:
         return image
     flow,_,_,trust,_ = result
