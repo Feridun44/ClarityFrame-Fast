@@ -7,6 +7,7 @@ import cv2 as cv
 import numpy as np
 
 from hizli.v2_geometry import register, dense
+from hizli.v3_trust import probabilities
 
 
 def _grid(shape):
@@ -67,13 +68,18 @@ def _usable(a, b):
     return min(a.shape) >= 16 and np.abs(a-b).mean() <= 65 and not np.array_equal(a, b)
 
 
-def _judge(a, b, f, r):
+def _judge(a, b, f, r, calibrated=False):
     p = _grid(a.shape)+f
     good = ((p >= 0) & (p <= np.array(a.shape[::-1])-1)).all(2)
     cycle = np.square(f+_warp(r, p)).sum(2)
     aligned = cv.remap(b, p, None, cv.INTER_LINEAR, borderMode=cv.BORDER_REFLECT_101)
     error = cv.blur(np.abs(cv.GaussianBlur(a-aligned, (0, 0), 1.3)), (7, 7))
     trust = good*np.exp(-cycle/1.2-(error/9)**2)
+    if calibrated == 'veto':
+        # Only turn down vectors that are probably off by half a pixel or more.
+        trust = trust*np.clip(probabilities(a, b, f, r)[..., 2]/.5, 0, 1)
+    elif calibrated:
+        trust = good*probabilities(a, b, f, r)[..., 1]
     return None if trust.mean() < .1 else (f, r, aligned, trust, error)
 
 
@@ -89,8 +95,8 @@ def align(a, b, subpixel=True):
 
 class Aligner:
     """align() that measures every pair of frames once. Keeps the last `size` pairs."""
-    def __init__(self, size):
-        self.size, self.pairs = size, {}
+    def __init__(self, size, calibrated=False):
+        self.size, self.pairs, self.calibrated = size, {}, calibrated
 
     def __call__(self, a, b, subpixel=True):
         if not subpixel:
@@ -100,10 +106,10 @@ class Aligner:
         # The arrays are stored too, so their ids cannot be reused.
         turned = self.pairs.get((id(b), id(a)))
         if turned:
-            return _judge(a, b, turned[3], turned[2])
+            return _judge(a, b, turned[3], turned[2], self.calibrated)
         known = self.pairs.get((id(a), id(b)))
         if not known:
             known = self.pairs[id(a), id(b)] = (a, b, flow(a, b)[0], flow(b, a)[0])
             if len(self.pairs) > self.size:
                 del self.pairs[next(iter(self.pairs))]
-        return _judge(a, b, *known[2:])
+        return _judge(a, b, *known[2:], self.calibrated)
