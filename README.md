@@ -10,24 +10,32 @@ ClarityFrame upscales low quality video to 1080p, and 720p video to 4K, on your 
 
 ## Results
 
-Closeness to the real 1080p video, measured with SSIM on four downloaded 360p videos outside the training and validation sets. Higher is closer, 1.000 is identical. ClarityFrame uses the **Natural** look here.
+Closeness to the real 1080p video, measured with SSIM on four downloaded 360p videos outside the training and validation sets. Higher is closer, 1.000 is identical. The app always uses **Maximum Quality**. **Natural** is the plain model, available from the command line.
 
-| Video | ClarityFrame | realesrgan-x4plus | realesr-animevideov3 | Bicubic |
+| Video | Maximum Quality (app) | Natural | realesrgan-x4plus | realesr-animevideov3 | Bicubic |
+|---|---|---|---|---|---|
+| Galata | .679 | **.708** | .684 | .682 | .680 |
+| People | .825 | **.849** | .792 | .815 | .831 |
+| Ortaköy | .827 | **.847** | .841 | .839 | .835 |
+| Switzerland | .822 | **.845** | .822 | .837 | .836 |
+| **Average** | .788 | **.812** | .785 | .793 | .795 |
+
+**Maximum Quality scores below bicubic on SSIM.** It adds contrast to fine detail, and SSIM penalizes detail that is not exactly in place. It is the closest to the original in the amount of fine detail, measured on the same frames:
+
+| | Original | Maximum Quality | Natural | Bicubic |
 |---|---|---|---|---|
-| Galata | **.708** | .684 | .682 | .680 |
-| People | **.849** | .792 | .815 | .831 |
-| Ortaköy | **.847** | .841 | .839 | .835 |
-| Switzerland | **.845** | .822 | .837 | .836 |
-| **Average** | **.812** | .785 | .793 | .795 |
+| Fine detail, share of the original | 100 % | 109 % | 82 % | 64 % |
 
-On an Apple M2, ClarityFrame takes about 0.2 seconds per frame for 360p video. realesrgan-x4plus took about 7 seconds per frame on the same machine.
+This number says how much detail there is, not whether it is correct. If closeness to the source matters more than a crisp look, use Natural.
+
+On an Apple M2, Maximum Quality takes about 0.4 seconds per frame for 360p video and Natural about 0.2 seconds. realesrgan-x4plus took about 7 seconds per frame on the same machine.
 
 **What to expect**
 
 - Detail that compression removed does not come back. Faces, stone and small text stay softer than the original.
 - The **Sharp** look makes edges harder but does not add real detail. On the same four videos it averages .791, slightly below bicubic.
 - 144p and 240p sources stay blurry. The gain over bicubic is small there.
-- realesrgan-x4plus often looks sharper. It also invents or drops detail, which is why it scores lower here.
+- realesrgan-x4plus often looks sharper. It also invents or drops detail, which is why it scores lower than Natural here.
 - The test is small: four videos, eight frames from each, two other free tools. The test videos are not included in this repository.
 
 ## Install
@@ -85,13 +93,13 @@ Included weights (`models/hizli.pt`, `models/detay5.pt`, `models/detay6.pt`, `mo
 2. Choose 1080p or 4K on supported inputs with a short side up to 720 pixels. [Model setup and limits](docs/tek-kalite.md).
 3. Click **Enhance video**, review the scene report and download the MP4.
 
-The following M2 timings describe the legacy base model. Automatic processing takes longer.
+Export times for Maximum Quality on an Apple M2 without a fan. Loading the models adds up to half a minute.
 
 | Source | Output | Time per frame | One minute at 30 fps |
 |---|---|---|---|
-| Up to 360p | 1080p | 0.2 s | 6 minutes |
-| 480p | 1080p | 0.3 s | 10 minutes |
-| 720p | 4K (2160p) | 0.9 s | 27 minutes |
+| 360p | 1080p | 0.4 s | 11 minutes |
+| 480p | 1080p | 0.4 s | 13 minutes |
+| 720p | 4K (2160p) | 2.9 s | 86 minutes |
 
 Sizes between 480p and 720p become three times larger. The AI mode does not accept videos above 720p.
 
