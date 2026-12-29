@@ -25,7 +25,7 @@ class DetailMotorTests(unittest.TestCase):
         class Future(Detail5):
             pass
         with patch.object(motor, 'NeuralEngine') as chip:
-            for cls in (AkisliAg, Detail4):
-                self.assertIsNone(motor.kur(cls(), 48, 64, 100, 'mps'))
-            self.assertIs(motor.kur(Detail5(), 48, 64, 100, 'mps'), chip.return_value)
+            self.assertIsNone(motor.kur(Detail4(), 48, 64, 100, 'mps'))
+            for cls in (AkisliAg, Detail5):
+                self.assertIs(motor.kur(cls(), 48, 64, 100, 'mps'), chip.return_value)
             self.assertIsNone(motor.kur(Future(), 48, 64, 100, 'mps'))

@@ -56,7 +56,22 @@ Yapay zekâ modu için Apple işlemcili bir Mac gerekir. [Homebrew](https://brew
    ~/tools/clarity-env/bin/pip install torch numpy opencv-python-headless
    ```
 
-4. Uygulamayı başlatın:
+   İsteğe bağlı, macOS 14 ve sonrası yüklü Apple Silicon Mac'lerde: bu paketle Core ML modelin büyük kısmını Neural Engine'de çalıştırabilir ve dışa aktarma hızlanır. Paket yoksa bütün işi ekran kartı yapar.
+
+   ```bash
+   ~/tools/clarity-env/bin/pip install coremltools
+   ```
+
+4. Otomatik modun kullandığı Real-ESRGAN paketini kurun (52 MB). Ayrı indirilir, bu depoya dahil değildir. Paket yoksa uygulama yalnızca yerleşik hızlı modeli kullanır.
+
+   ```bash
+   curl -L -o realesrgan-macos.zip https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-macos.zip
+   mkdir -p ~/tools/realesrgan
+   unzip realesrgan-macos.zip -d ~/tools/realesrgan
+   chmod +x ~/tools/realesrgan/realesrgan-ncnn-vulkan
+   ```
+
+5. Uygulamayı başlatın:
 
    ```bash
    python3 server.py
@@ -140,7 +155,7 @@ Kıyas görseli şu videolardan kırpılıp boyutlandırılarak, sıkıştırıl
 
 ### Animasyon
 
-Mac için [Real-ESRGAN NCNN Vulkan](https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan) paketini `~/tools/realesrgan` içine açın veya `CF_REAL_ESRGAN` ile paket klasörünü belirtin. Çalıştırılabilir `realesrgan-ncnn-vulkan` ve `models/realesr-animevideov3-x4.bin` ile aynı adlı .param dosyası gerekir. Model uygulamayla dağıtılmaz.
+Mac için [Real-ESRGAN NCNN Vulkan](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0) paketini `~/tools/realesrgan` içine açın veya `CF_REAL_ESRGAN` ile paket klasörünü belirtin. Çalıştırılabilir `realesrgan-ncnn-vulkan` ve `models/realesr-animevideov3-x4.bin` ile aynı adlı .param dosyası gerekir. Model uygulamayla dağıtılmaz.
 
 ClarityFrame, önceki ve sonraki kareye doğru hareketi ölçer. İleri ve geri eşleşmeler tutarlıysa hareket yönündeki bulanıklığı azaltır ve komşudaki daha net çizgilerin bir bölümünü aktarır. Sahne geçişlerinde ve örtülen bölgelerde katkıyı sınırlar. AnimeVideo v3 ile 4× büyütülen görüntüyü %14 kaynakla birleştirir ve çıkış boyutuna ölçekler. Hareket bulanıklığı tamamen giderilemeyebilir. Üretilen ince ayrıntılar değişebilir.
 

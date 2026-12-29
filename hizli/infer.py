@@ -79,10 +79,7 @@ def buyut(net, tip, kare, cihaz, keskin=None):
         net.gecmis = kare, durum
     else:
         y = net(x)
-    if keskin:
-        y = keskinlestir(y.clamp(0, 1), *keskin)
-    y = y[0]
-    return (y.clamp(0, 1) * 255).round().byte().permute(1, 2, 0).cpu().numpy()
+    return sekiz_bit(y, keskin).cpu().numpy()
 
 
 def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., doku=False, cip=True, detail8=None, uhd=False):
@@ -128,12 +125,10 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., doku=False, ci
         "-vf", model_filter(p["width"], p["height"], w, h, renk), "-fps_mode", "cfr",
         "-r", hiz, "-pix_fmt", "rgb24", "-f", "rawvideo", "-"], stdout=subprocess.PIPE)
     kopya = ses and ses["codec_name"] in ("aac", "mp3", "ac3", "opus")
-    tags = (",setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709"
-            if doku and getattr(net, "detail_version", None) == 7 else "")
     yaz = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "error", "-n", "-f", "rawvideo", "-pix_fmt", "rgb24",
         "-s", f"{zoom * w}x{zoom * h}", "-r", hiz, "-i", "-", "-i", str(girdi), "-map", "0:v", "-map", "1:a:0?",
         "-vf", f"scale={kucult}out_color_matrix=bt709:out_range=tv:flags={'area+' if kucult else ''}accurate_rnd+full_chroma_int,"
-               f"format=yuv420p{tags}",
+               "format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf), "-color_primaries", "bt709",
         "-color_trc", "bt709", "-colorspace", "bt709", "-c:a", "copy" if kopya else "aac",
         "-movflags", "+faststart", str(gecici)], stdin=subprocess.PIPE)
@@ -165,7 +160,7 @@ def calistir(girdi, cikti, model, cihaz="mps", crf=16, keskin=0., doku=False, ci
         t.start()
     n, t0 = 0, time.time()
     try:
-        motor = kur(net, h, w, p["duration"] * float(Fraction(hiz)), cihaz) if doku and cip else None
+        motor = kur(net, h, w, p["duration"] * float(Fraction(hiz)), cihaz) if cip else None
         sonuclar = (akit(net, tip, kareler(), cihaz, keskin, motor) if motor
                     else (buyut(net, tip, k, cihaz, keskin) for k in kareler()))
         if detail8:

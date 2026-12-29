@@ -1,4 +1,8 @@
+import json
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import cv2 as cv
@@ -35,3 +39,29 @@ class AnimationTests(unittest.TestCase):
         bad = np.full((80, 96, 2), 8, np.float32)
         with patch('hizli.animation.akis_bul', return_value=bad):
             np.testing.assert_array_equal(list(restore([a, a])), [a, a])
+
+
+class ExportTests(unittest.TestCase):
+    def test_colour_tags(self):
+        """Players may show different colours when the tags are missing."""
+        from hizli import animation, detail9
+        def plain(stream, w, h):
+            for raw in iter(lambda: stream.read(w*h*3), b''):
+                image = np.frombuffer(raw, np.uint8).reshape(h, w, 3)
+                yield image, image
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / 'in.mp4'
+            subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=10',
+                            '-t', '0.4', '-pix_fmt', 'yuv420p', str(source)], check=True)
+            animation.export(source, Path(folder) / 'animation.mp4', 1080,
+                             renderer=lambda images: (i.repeat(4, 0).repeat(4, 1) for i in images))
+            with patch.object(detail9, 'pairs', plain):
+                detail9.export(source, Path(folder) / 'detail9.mp4')
+            for name in ('animation', 'detail9'):
+                with self.subTest(name):
+                    tags = json.loads(subprocess.check_output([
+                        'ffprobe', '-v', 'error', '-select_streams', 'V', '-show_entries',
+                        'stream=color_range,color_space,color_transfer,color_primaries', '-of', 'json',
+                        str(Path(folder) / f'{name}.mp4')]))['streams'][0]
+                    self.assertEqual(tags, dict(color_range='tv', color_space='bt709',
+                                                color_transfer='bt709', color_primaries='bt709'))

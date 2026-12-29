@@ -47,9 +47,9 @@ class NeuralEngine:
 
 
 def kur(net, h, w, kare_sayisi, cihaz):
-    """Kullanılabiliyorsa çipi hazırlar, yoksa None döner."""
+    """Kullanılabiliyorsa çipi hazırlar, yoksa None döner. Diğer alt sınıfların ek katmanlarını `akit` bilmez."""
     from hizli.detail5 import Detail5
-    if cihaz != "mps" or kare_sayisi < EN_AZ_KARE or type(net) is not Detail5:
+    if cihaz != "mps" or kare_sayisi < EN_AZ_KARE or type(net) not in (AkisliAg, Detail5):
         return None
     try:
         return NeuralEngine(net, h, w)
@@ -72,10 +72,7 @@ def akit(net, tip, kareler, cihaz, keskin, motor):
     from hizli.detail5 import Detail5
 
     def son(x, durum):
-        y = torch.nn.functional.interpolate(x, scale_factor=3, mode="bicubic", align_corners=False)
-        y = y + net.cikis(durum)
-        if "ince" in net.mimari:
-            y = y + net.ince_govde(torch.cat((net.ince_giris(durum), y), 1))
+        y = net.son(x, durum)
         if isinstance(net, Detail4):
             y = net.enhance(x, durum, y)
         if isinstance(net, Detail5):
@@ -92,7 +89,7 @@ def akit(net, tip, kareler, cihaz, keskin, motor):
         h = hizala(durum, akis)
         girdi = (x.cpu().numpy(), h.cpu().numpy()) if motor else None
         cikti = son(*bekleyen) if bekleyen else None
-        if cikti is not None and motor and cihaz == "mps":
+        if cikti is not None and cihaz == "mps":
             torch.mps.event.Event().record()  # İşi hemen gönderir: çip çalışırken ekran kartı beklemesin.
         yeni = None
         if motor:

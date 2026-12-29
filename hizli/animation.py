@@ -109,7 +109,8 @@ def export(source, target, goal, second=None, weights=None, auto=False, *, rende
     for short, path in targets:
         width, height = resized(w, h, short)
         write += ['-map', '0:v', '-map', '1:a:0?', '-vf',
-                  f'scale={width}:{height}:out_color_matrix=bt709:flags=lanczos+accurate_rnd+full_chroma_int,setsar=1,format=yuv420p',
+                  f'scale={width}:{height}:out_color_matrix=bt709:out_range=tv:flags=lanczos+accurate_rnd+full_chroma_int,setsar=1,format=yuv420p'
+                  ',setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709',
                   '-c:v', 'libx264', '-threads', '4', '-preset', 'veryfast', '-crf', '13',
                   '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709',
                   '-c:a', 'copy' if audio.get('codec_name') in ('aac','mp3','ac3','opus') else 'aac',

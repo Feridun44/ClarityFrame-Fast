@@ -105,7 +105,8 @@ def export(source, target):
     write = ['ffmpeg', '-nostdin', '-v', 'error', '-n', '-f', 'rawvideo', '-pix_fmt', 'bgr24',
              '-s', f'{size[0]}x{size[1]}', '-r', fps, '-i', '-'] + FF[4:] + [
              '-i', str(source), '-map', '0:v', '-map', '1:a:0?',
-             '-vf', 'scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p',
+             '-vf', 'scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p'
+             ',setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709',
              '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '13', '-color_primaries', 'bt709',
              '-color_trc', 'bt709', '-colorspace', 'bt709', '-c:a',
              'copy' if audio.get('codec_name') in ('aac', 'mp3', 'ac3', 'opus') else 'aac',

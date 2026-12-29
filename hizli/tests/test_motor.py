@@ -75,13 +75,27 @@ class MotorTest(unittest.TestCase):
 
     def test_missing_package_or_short_video_uses_the_gpu(self):
         from hizli.detail5 import Detail5
-        net = Detail5()
+        for net in (ag(), Detail5()):
+            self.eksik_paket(net)
+
+    def eksik_paket(self, net):
         with mock.patch.dict(sys.modules, {"coremltools": None}):
             self.assertIsNone(motor.kur(net, 48, 64, 1000, "mps"))
         with mock.patch.object(motor, "NeuralEngine") as n:
             self.assertIsNone(motor.kur(net, 48, 64, motor.EN_AZ_KARE - 1, "mps"))
             self.assertIsNone(motor.kur(net, 48, 64, 1000, "cpu"))
             n.assert_not_called()
+
+    def test_models_with_their_own_step_use_the_gpu(self):
+        """Kendi `adim`ı olan modelin ek katmanlarını bu yol atlardı."""
+        class Ek(AkisliAg):
+            def adim(self, x, akis, durum=None):
+                y, durum = super().adim(x, akis, durum)
+                return y + 1, durum
+        with mock.patch.object(motor, "NeuralEngine") as n:
+            self.assertIsNone(motor.kur(Ek(8, 2, 4), 48, 64, 1000, "mps"))
+            n.assert_not_called()
+            self.assertIsNotNone(motor.kur(ag(), 48, 64, 1000, "mps"))
 
     @unittest.skipUnless(torch.backends.mps.is_available(), "Apple ekran kartı yok")
     def test_overlap_on_the_real_gpu(self):
@@ -100,14 +114,14 @@ class MotorTest(unittest.TestCase):
             uret(t / "a.mp4", "320x240")
             m = Sahte(net)
             with mock.patch.object(infer, "kur", return_value=m) as kur:
-                infer.calistir(t / "a.mp4", t / "b.mp4", t / "m.pt", cihaz="cpu", doku=True)
-                infer.calistir(t / "a.mp4", t / "c.mp4", t / "m.pt", cihaz="cpu", doku=True, cip=False)
-                for strength in (0., .4):
-                    infer.calistir(t / "a.mp4", t / f"base{strength}.mp4", t / "m.pt", cihaz="cpu", keskin=strength)
-            self.assertEqual(kur.call_count, 1)
-            self.assertEqual(m.cagri, 10)
+                infer.calistir(t / "a.mp4", t / "b.mp4", t / "m.pt", cihaz="cpu")
+                infer.calistir(t / "a.mp4", t / "c.mp4", t / "m.pt", cihaz="cpu", cip=False)
+                infer.calistir(t / "a.mp4", t / "d.mp4", t / "m.pt", cihaz="cpu", doku=True)
+                infer.calistir(t / "a.mp4", t / "e.mp4", t / "m.pt", cihaz="cpu", doku=True, cip=False)
+            self.assertEqual(kur.call_count, 2)
+            self.assertEqual(m.cagri, 20)
             self.assertAlmostEqual(kur.call_args.args[3], 10, delta=1)
-            for ad in "bc":
+            for ad in "bcde":
                 self.assertEqual({x["codec_type"]: x["nb_read_frames"] for x in bilgi(t / f"{ad}.mp4")}["video"], "10")
 
     @unittest.skipUnless(sys.platform == "darwin" and importlib.util.find_spec("coremltools"), "coremltools yok")

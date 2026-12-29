@@ -56,7 +56,22 @@ The AI mode needs a Mac with Apple silicon. You also need [Homebrew](https://bre
    ~/tools/clarity-env/bin/pip install torch numpy opencv-python-headless
    ```
 
-4. Start the app:
+   Optional, on Apple Silicon with macOS 14 or later: this package lets Core ML run most of the model on the Neural Engine, which makes exports faster. Without it, the GPU does all the work.
+
+   ```bash
+   ~/tools/clarity-env/bin/pip install coremltools
+   ```
+
+4. Install the Real-ESRGAN package (52 MB) that the automatic mode uses. It is a separate download and is not part of this repository. Without it, the app uses only the built-in fast model.
+
+   ```bash
+   curl -L -o realesrgan-macos.zip https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-macos.zip
+   mkdir -p ~/tools/realesrgan
+   unzip realesrgan-macos.zip -d ~/tools/realesrgan
+   chmod +x ~/tools/realesrgan/realesrgan-ncnn-vulkan
+   ```
+
+5. Start the app:
 
    ```bash
    python3 server.py
@@ -140,13 +155,13 @@ Comparison image: frames cropped, resized, compressed and upscaled from these vi
 
 ### Detay 9 (deneysel)
 
-Mac için [Real-ESRGAN NCNN Vulkan](https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan) paketinin açıldığı klasörü `CF_REAL_ESRGAN` ile belirtin. Varsayılan klasör `~/tools/realesrgan`. Çalıştırılabilir `realesrgan-ncnn-vulkan` ve `models/realesrgan-x4plus.{param,bin}` gerekir. Model ve ikili dosyalar repoya dahil değildir. Hızlı modun mevcut Python ortamını kullanır. Çalışırken indirme ya da medya yüklemesi yapmaz.
+Mac için [Real-ESRGAN NCNN Vulkan](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0) paketinin açıldığı klasörü `CF_REAL_ESRGAN` ile belirtin. Varsayılan klasör `~/tools/realesrgan`. Çalıştırılabilir `realesrgan-ncnn-vulkan` ve `models/realesrgan-x4plus.{param,bin}` gerekir. Model ve ikili dosyalar repoya dahil değildir. Hızlı modun mevcut Python ortamını kullanır. Çalışırken indirme ya da medya yüklemesi yapmaz.
 
 Detay 9 kısa kenarı 240 pikselden küçük kaynaklarda iki kez 4× üretken büyütme yapar. İkinci geçiş için ilk sonucu 270p'ye indirir. Diğer kaynaklarda tek geçiş yapar. İki ölçeği 1080p'de birleştirir, komşu kareleri DIS optik akışla hizalar ve renk uyuşmazlığında katkılarını azaltır. Önizleme de GPU kullanır ve yavaştır. Üretilen yüz, simge ve harfler güvenilir kanıt sayılmaz. Core ML ayarı bu mod için geçerli değildir.
 
 ### Animation
 
-Install [Real-ESRGAN NCNN Vulkan](https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan) in `~/tools/realesrgan` or set `CF_REAL_ESRGAN` to the extracted directory. Requires the executable and both `models/realesr-animevideov3-x4` files (.bin and .param). Weights are not bundled.
+Install [Real-ESRGAN NCNN Vulkan](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0) in `~/tools/realesrgan` or set `CF_REAL_ESRGAN` to the extracted directory. Requires the executable and both `models/realesr-animevideov3-x4` files (.bin and .param). Weights are not bundled.
 
 ClarityFrame uses bidirectional motion checks to limit directional deblurring and contour transfer across cuts and occlusions. It blends the AnimeVideo v3 4× result with 14% of the restored input and scales to the requested output size. Fast motion may still look soft or show inaccurate detail.
 
