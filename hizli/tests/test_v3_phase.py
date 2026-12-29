@@ -73,6 +73,38 @@ class PhaseTests(unittest.TestCase):
         self.assertEqual(information(f[:0], w[:0])['diversity'].max(), 0)
 
 
+class ScaleTests(unittest.TestCase):
+    """The pixel grid has the symmetry of a square, so must the measure, at any scale."""
+    SETS = ([(.4, 0)], [(.3, .1), (-.2, .45)], [(.25, .5), (.7, .1), (-.4, -.35)])
+
+    def both(self, a, b, scale, swap=False):
+        a, b = olc(a, scale=scale, sigma=.1), olc(b, scale=scale, sigma=.1)
+        for key in a:
+            other = {'axis_x': 'axis_y', 'axis_y': 'axis_x'}.get(key, key) if swap else key
+            self.assertAlmostEqual(a[key], b[other], places=4, msg=(scale, key))
+
+    def test_symmetries(self):
+        for scale in (2, 3, 4):
+            for s in self.SETS:
+                self.both(s, [(y, x) for x, y in s], scale, True)
+                self.both(s, [(-y, x) for x, y in s], scale, True)
+                self.both(s, [(-x, -y) for x, y in s], scale)
+                self.both(s, [(-x, y) for x, y in s], scale)
+                self.both(s, [(x+2, y-1) for x, y in s], scale)
+
+    def test_repeats_axes_and_lattice(self):
+        for scale in (2, 3, 4):
+            step = [i/scale for i in range(scale)]
+            one, two = [(x, 0) for x in step[1:]], [(x, y) for x in step for y in step if x or y]
+            self.assertLess(olc([(0, 0), (1, 2)], scale=scale)['diversity'], .01)
+            self.assertLess(olc([(.4, 0)]*8, scale=scale)['diversity'], olc([(.4, 0)], scale=scale)['diversity']+.03)
+            line, full = olc(one, scale=scale), olc(two, scale=scale)
+            self.assertLess(line['axis_y'], .01)
+            self.assertGreater(line['axis_x'], .9)
+            self.assertGreater(full['diversity'], .7)
+            self.assertGreater(full['diversity'], 1.5*line['diversity'])
+
+
 class PlanesTests(unittest.TestCase):
     def test_v2_reliability_sees_the_set(self):
         from unittest.mock import patch

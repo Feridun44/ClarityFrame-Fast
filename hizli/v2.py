@@ -124,7 +124,7 @@ def rank(y,refs, *,subpixel=True,top=3,attention=False,scales=SCALES,aligner=Non
 
 
 def planes(y,refs,top=3,subpixel=True,attention=False,scales=SCALES,measure='phase',aligner=None):
-    if measure not in ('phase','information'):
+    if measure not in ('phase','information','aligned','recoverable','uncertain'):
         raise ValueError(measure)
     rows,info = rank(y,refs,subpixel=subpixel,top=top,attention=attention,scales=scales,aligner=aligner)
     zeros = np.zeros_like(y)
@@ -155,12 +155,16 @@ def planes(y,refs,top=3,subpixel=True,attention=False,scales=SCALES,measure='pha
     info['error'] /= total+.001
     info['diversity'] /= total+.001
     info['reliability'] = np.clip(total,0,1)*np.clip(info['diversity']*3,0,1)
-    if measure=='information':
+    if measure!='phase':
         # The mean distance to the pixel grid cannot see that frames repeat a phase.
-        seen = information(np.stack([r[2] for r in rows]),
-                           np.stack([r[5]*(r[-1]>.01) for r in rows]),step=8 if min(y.shape)>=256 else 4,only=('diversity',))
+        w = np.stack([r[5]*(r[-1]>.01) for r in rows])
+        names = {'information':('diversity',),'aligned':('diversity','alignment')}.get(measure,('recoverable',))
+        # Mean registration error per axis for a trust value, measured on known motion.
+        sigma = .06+.58*(1-w) if measure=='uncertain' else None
+        seen = information(np.stack([r[2] for r in rows]),w,sigma,step=8 if min(y.shape)>=256 else 4,only=names)
         info.update(seen)
-        info['reliability'] = np.clip(total,0,1)*np.clip(seen['diversity']/.6,0,1)
+        value = seen['recoverable']/.35 if 'recoverable' in seen else seen['diversity']*seen.get('alignment',1)/.6
+        info['reliability'] = np.clip(total,0,1)*np.clip(value,0,1)
     return info, np.clip(aligned_band/(.35+total),-12,12), obs,flows,trust
 
 

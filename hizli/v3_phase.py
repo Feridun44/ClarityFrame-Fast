@@ -13,26 +13,33 @@ import numpy as np
 
 
 def _spectrum(scale, axes):
-    """Prior power and observed amplitude of the folded frequencies, one row per f."""
-    side = np.arange(scale)-(scale-1)//2
+    """Folded frequencies of every sampled f: integer orders, prior power, amplitude.
+
+    f+k runs over the band the fine grid can hold, -scale/2 to scale/2. For an even
+    scale the orders therefore depend on the sign of f.
+    """
+    side = np.arange(scale)
     f = (np.arange(4)+.5)/4-.5
     if axes == 1:
         k, f = side[:, None], f[f > 0, None]
     else:
         k = np.array([(x, y) for y in side for x in side])
         f = np.array([(x, y) for y in f for x in f if x > 0])
-    v = f[:, None]+k
+    v = (f[:, None]+k+scale/2) % scale-scale/2
     power = 1/np.square(v).sum(-1)
-    return k.astype('f'), power, power**.5*np.sinc(v).prod(-1)
+    return np.rint(v-f[:, None]).astype('f'), power, power**.5*np.sinc(v).prod(-1)
 
 
 def _gain(phase, trust, scale, snr, sigma=None, mean=False):
     """Explained part of the variance the center frame leaves open."""
     k, power, amplitude = _spectrum(scale, phase.shape[-1])
-    a = np.exp(2j*np.pi*(phase@k.T)).astype('complex64')
-    eye, top, bottom = np.eye(len(k), dtype='f'), 0, 0
-    gram = np.einsum('nhw,nhwi,nhwj->hwij', trust, a.conj(), a)
-    for p, h in zip(power, amplitude):
+    n = power.shape[1]
+    eye, top, bottom, last = np.eye(n, dtype='f'), 0, 0, None
+    for order, p, h in zip(k, power, amplitude):
+        if last is None or not np.array_equal(order, last):
+            a, last = np.exp(2j*np.pi*(phase@order.T)).astype('complex64'), order
+            if sigma is None:
+                gram = np.einsum('nhw,nhwi,nhwj->hwij', trust, a.conj(), a)
         if sigma is not None:
             # Jitter scales every frequency by e, the lost power acts as extra noise.
             e = np.exp(-2*np.pi**2*sigma[..., None]**2/p)
