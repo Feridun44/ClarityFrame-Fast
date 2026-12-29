@@ -15,6 +15,8 @@ from hizli.v2_geometry import reconstruct
 from hizli.v3_align import Aligner, align
 
 CUT = 36
+FULL = dict(steps=5)
+QUICK = dict(steps=3, rate=1.6)
 
 
 def fineness(y):
@@ -83,7 +85,8 @@ def exposure_map(frames):
     return (1-sharp_map(frames))*cv.resize(directed, (w, h), interpolation=cv.INTER_LINEAR)
 
 
-def correct(y, image, refs, work=2, device='cpu', aligner=align, gate='global', measure='information'):
+def correct(y, image, refs, work=2, device='cpu', aligner=align, gate='global', measure='information',
+            solver=FULL):
     """Luma change for `image`, solved at `work` times the LR size."""
     if gate not in ('global', 'local'):
         raise ValueError(gate)
@@ -96,7 +99,7 @@ def correct(y, image, refs, work=2, device='cpu', aligner=align, gate='global', 
         return np.zeros(image.shape[:2], 'f')
     size = (y.shape[1]*work, y.shape[0]*work)
     start = cv.resize(gray(image), size, interpolation=cv.INTER_AREA)
-    new = reconstruct(start, obs, flows, trust, scale=work, steps=5, prior=.12, tolerance=2, device=device)
+    new = reconstruct(start, obs, flows, trust, scale=work, prior=.12, tolerance=2, device=device, **solver)
     change = resize(detail, start)+resize(info['reliability'], start)*np.clip(new-start, -8, 8)
     change = cv.resize(np.clip(change, -12, 12), image.shape[1::-1], interpolation=cv.INTER_CUBIC)
     if gate == 'local':
@@ -105,7 +108,7 @@ def correct(y, image, refs, work=2, device='cpu', aligner=align, gate='global', 
 
 
 def refine(sources, outputs, radius=3, work=2, device=None, gate='global', calibrated=False,
-           measure='information'):
+           measure='information', solver=FULL):
     """Yield one BGR frame per pair of LR frame and upscaled frame, both BGR."""
     if radius < 0 or work < 1:
         raise ValueError('radius >= 0 and work >= 1 required')
@@ -117,7 +120,7 @@ def refine(sources, outputs, radius=3, work=2, device=None, gate='global', calib
     while i < len(window):
         y, image = window[i]
         q = [a for a, _ in window]
-        change = correct(y, image, list(refs_for(q, i, radius)), work, device, aligner, gate, measure)
+        change = correct(y, image, list(refs_for(q, i, radius)), work, device, aligner, gate, measure, solver)
         out = np.clip(np.rint(image+change[..., None]), 0, 255).astype('uint8')
         if last is not None and np.abs(y-last).mean() <= CUT:
             out = temporal(out, prev, y, last, aligner=aligner)

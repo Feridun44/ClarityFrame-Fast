@@ -45,6 +45,8 @@ class RegionTests(unittest.TestCase):
         a = list(v3.refine(low, big, device='cpu'))
         b = list(v3.refine(low, big, device='cpu', gate='global', calibrated=False))
         np.testing.assert_array_equal(a, b)
+        quick = list(v3.refine(low, big, device='cpu', solver=v3.QUICK))
+        self.assertLess(np.abs(np.float32(a)-quick).mean(), .5)
         with self.assertRaises(ValueError):
             list(v3.refine(low, big, device='cpu', gate='x'))
 
@@ -98,6 +100,12 @@ class DeblurTests(unittest.TestCase):
         for a, b in zip(cut, v31.steady(iter(cut)), strict=True):
             np.testing.assert_array_equal(a, b)
         np.testing.assert_array_equal(next(v31.steady(iter(noisy[:1]))), noisy[0])
+
+    def test_crisp_keeps_mean_and_raises_contrast(self):
+        a = self.bgr(self.sharp, 1)
+        b = next(v31.crisp(iter(a), .15))
+        self.assertAlmostEqual(float(b.mean()), float(a[0].mean()), delta=.5)
+        self.assertGreater(b.std(), a[0].std())
 
 
 if __name__ == '__main__':

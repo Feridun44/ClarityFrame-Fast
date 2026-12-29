@@ -48,7 +48,8 @@ def dense(matrix, shape):
                      matrix[1, 0]*x+matrix[1, 1]*y+matrix[1, 2]-y], -1)
 
 
-def reconstruct(start, observed, flows, trust=None, scale=3, steps=40, prior=.02, tolerance=0., rate=1., device='cpu'):
+def reconstruct(start, observed, flows, trust=None, scale=3, steps=40, prior=.02, tolerance=0., rate=1., device='cpu',
+                sampling='bicubic'):
     """Refine luma `start` (H*scale, W*scale) so that it explains every observation.
 
     observed: n LR luma frames. flows: n backward flows, from the pixels of frame i
@@ -73,7 +74,7 @@ def reconstruct(start, observed, flows, trust=None, scale=3, steps=40, prior=.02
     total = c.sum().clamp(min=1)/(h*w)
     velocity = torch.zeros_like(base)
     for _ in range(steps):
-        warped = F.grid_sample(x.expand(n, -1, -1, -1), grid, mode='bicubic', padding_mode='border', align_corners=False)
+        warped = F.grid_sample(x.expand(n, -1, -1, -1), grid, mode=sampling, padding_mode='border', align_corners=False)
         r = F.avg_pool2d(warped, scale)-y
         r = F.relu(r-tolerance)-F.relu(-r-tolerance)
         loss = (c*(r*r+4).sqrt()).sum()/total + prior*(x-base).square().sum()/scale**2

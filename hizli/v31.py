@@ -8,6 +8,7 @@ import os
 import sys
 import warnings
 from collections import deque
+from functools import partial
 from itertools import tee
 from pathlib import Path
 
@@ -16,7 +17,7 @@ import numpy as np
 import torch
 
 from hizli.v2 import gray, grid
-from hizli.v3 import CUT, exposure_map, refine, tensors
+from hizli.v3 import CUT, FULL, QUICK, exposure_map, refine, tensors
 
 LUMA = np.array([.114, .587, .299], 'f')
 
@@ -132,7 +133,15 @@ def steady(images):
         yield mixed(center, [before] if before is not None else [])
 
 
-def maximum_v31(images, net=None, **options):
+def crisp(images, amount):
+    """Give back the fine contrast that averaging took, 0.15 restores the level before V3."""
+    for image in images:
+        y = gray(image)
+        change = amount*(y-cv.GaussianBlur(y, (0, 0), 2))
+        yield np.clip(np.rint(image+change[..., None]), 0, 255).astype('uint8')
+
+
+def maximum_v31(images, net=None, detail=0, **options):
     """Deblur blurred regions, run the current pipeline, then the evidence stage."""
     from hizli.maximum import maximum
     net = net or load_network()
@@ -141,7 +150,8 @@ def maximum_v31(images, net=None, **options):
     else:
         images = deblur(images, net)
     left, right = tee(images)
-    return steady(refine(left, maximum(right, local_peak=True), **options))
+    out = steady(refine(left, maximum(right, local_peak=True), **options))
+    return crisp(out, detail) if detail else out
 
 
 if __name__ == '__main__':
@@ -151,5 +161,8 @@ if __name__ == '__main__':
     parser.add_argument('source', type=Path)
     parser.add_argument('target', type=Path)
     parser.add_argument('--height', type=int, default=1080)
+    parser.add_argument('--detail', type=float, default=0, help='0.15 keeps the texture level of the input')
+    parser.add_argument('--quick', action='store_true', help='three solver steps instead of five')
     args = parser.parse_args()
-    export(args.source, args.target, args.height, renderer=maximum_v31)
+    export(args.source, args.target, args.height, renderer=partial(
+        maximum_v31, detail=args.detail, solver=QUICK if args.quick else FULL))
