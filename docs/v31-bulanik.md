@@ -104,3 +104,32 @@ Seçenek, gerçek ayrıntı kaybını kapatır ve çoğu grupta SSIM bugünkün�
 ## Yüksek sıkıştırma
 
 Codex yalnız akış girdisini temizleyerek nesne hatasını ölçtü (CRF 28 / 33, piksel): V3 0,446 / 0,795, Gauss 0,423 / 0,786, bilateral 0,456 / 0,800, güçlü bilateral 0,453 / 0,793, ortanca karışımı 0,445 / 0,797. En iyi kazanç %5, hedef %20. **Başarısız, eklenmedi.**
+
+## Hız
+
+640×360 girdi, M2 GPU, kare başına saniye, iki turda aynı sonuç:
+
+| Bölüm | Süre |
+|---|---:|
+| Maksimum Kalite | 0,364 |
+| V3 aşaması | 0,482 |
+| V3 aşaması, `--quick` | 0,452 |
+| Dengeleme | 0,144 |
+| Bulanıklık haritası | en fazla 0,046 |
+| DSTNet+, yalnız bulanık bölümde | 0,219 |
+
+İşlemcide geri çatma V3'ün %61'idir. `--quick` beş yerine üç adım atar, 8 klipte SSIM 0,7560 → 0,7557 (en kötü −0,0006). İşlemci süresi %24 düştü, ama GPU'da kazanç yalnız %6. **−%30 hedefi tutmadı.** V3.1, eklediği aşamalar yüzünden V3'ten daha yavaştır.
+
+## 60 saniyelik koşu
+
+426×192'den 1278×576'ya, 1500 kare, sessiz. "Amazing Vienna - Austria 2017 - 4K", CC BY 3.0, Wikimedia Commons, 36–96. saniye. **Bu video DSTNet+ eğitiminde kullanıldı, bağımsız kanıt değildir.** Amaç kesme, iz ve zamanla kayma denetimidir.
+
+| | V3 | V3.1 |
+|---|---:|---:|
+| SSIM (her 10. kare) | 0,8165 | 0,8173 |
+| Doku oranı, ilk / son 15 sn | 0,84 / 0,84 | 0,83 / 0,84 |
+| Süre | 15 dk 29 sn | 18 dk 4 sn |
+
+Titreme ölçülebilen 25 sahnenin 24'ünde azaldı, birinde aynı kaldı. V3 koşusu sırasında işlemcide başka işler de vardı, süreler kesin karşılaştırma değildir. Yüzlere, taşa ve yapraklara yakından bakıldığında V3 ile V3.1 gözle neredeyse ayırt edilemez. Küçük yüzlerde ikisi de gerçek görüntüden belirgin biçimde yumuşaktır.
+
+İlk koşu çöktü: harita, eni veya boyu 4'e bölünmeyen karelerde OpenCV'nin kanal sınırına takılıyordu. Ölçüm kliplerinin hepsi bölünebildiği için hata görülmemişti. Düzeltildi ve 426×192 testi eklendi.
