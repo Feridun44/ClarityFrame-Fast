@@ -1,5 +1,7 @@
 # ClarityFrame
 
+Automatic Full HD is the default for supported clips. [V5M and earlier research tools](docs/v5.md) run separately.
+
 English | [Türkçe](README.tr.md)
 
 ClarityFrame upscales low quality video to 1080p, and 720p video to 4K, on your own Mac. It uses a small model trained for this project, and your video never leaves the computer.
@@ -10,9 +12,9 @@ ClarityFrame upscales low quality video to 1080p, and 720p video to 4K, on your 
 
 ## Results
 
-Closeness to the real 1080p video, measured with SSIM on four downloaded 360p videos outside the training and validation sets. Higher is closer, 1.000 is identical. The app always uses **Maximum Quality**. **Natural** is the plain model, available from the command line.
+Closeness to the real 1080p video, measured with SSIM on four downloaded 360p videos outside the training and validation sets. Higher is closer, 1.000 is identical. These results cover **Maximum Quality**. **Natural** is the plain model, available from the command line.
 
-| Video | Maximum Quality (app) | Natural | realesrgan-x4plus | realesr-animevideov3 | Bicubic |
+| Video | Maximum Quality | Natural | realesrgan-x4plus | realesr-animevideov3 | Bicubic |
 |---|---|---|---|---|---|
 | Galata | .679 | **.708** | .684 | .682 | .680 |
 | People | .825 | **.849** | .792 | .815 | .831 |

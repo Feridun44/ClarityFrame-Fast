@@ -32,9 +32,9 @@ def genislet(yol, kanal, blok):
     """`yol`daki modeli yükler. Eklenen bloklar etkisiz başlar: ilk çıktı eski modelinkidir."""
     d = torch.load(yol, map_location="cpu", weights_only=True)
     m = d["mimari"]
-    if m["kanal"] != kanal or m["blok"] > blok or "ince" in m:
+    if m["kanal"] != kanal or m["blok"] > blok:
         raise ValueError(f"{yol} {kanal} kanal, {blok} bloğa genişletilemez: {m}")
-    net = AkisliAg(kanal, blok)
+    net = AkisliAg(kanal, blok, m.get("ince", 0))
     net.load_state_dict(net.state_dict() | d["model"])
     for b in net.govde[2 + m["blok"]:]:
         torch.nn.init.zeros_(b.govde[-1].weight)
@@ -42,13 +42,17 @@ def genislet(yol, kanal, blok):
     return net
 
 
+def piksel_kaybi(y, hr):
+    return ((y - hr).square() + 1e-6).sqrt().mean()
+
+
 def egit(veri, cikti, adim, dur=None, kanal=48, blok=8, yigin=4, cihaz="mps", kayit=250, hiz=4e-4,
-         basla=None, ara=2500):
-    """Öğrenme hızı `adim` boyunca kosinüsle düşer. `dur`: bu çağrının duracağı adım.
+         basla=None, ara=2500, net=None, kayip_bul=piksel_kaybi):
+    """`net`: hazır başlangıç modeli, `kanal`, `blok` ve `basla` yerine geçer. Öğrenme hızı `adim` boyunca kosinüsle düşer. `dur`: bu çağrının duracağı adım.
     Her `ara` adımda modelin ayrı bir kopyası kalır."""
     cikti = Path(cikti)
     torch.manual_seed(25)
-    net = (genislet(basla, kanal, blok) if basla else AkisliAg(kanal, blok)).to(cihaz)
+    net = (net or (genislet(basla, kanal, blok) if basla else AkisliAg(kanal, blok))).to(cihaz)
     opt = torch.optim.Adam(net.parameters(), lr=hiz)
     ort = {k: v.clone() for k, v in net.state_dict().items()}
     no, ayar = 0, _ayar(veri, yigin)
@@ -64,7 +68,7 @@ def egit(veri, cikti, adim, dur=None, kanal=48, blok=8, yigin=4, cihaz="mps", ka
         for g in opt.param_groups:
             g["lr"] = 1e-6 + (hiz - 1e-6) * min(1, (no + 1) / 200) * (1 + math.cos(math.pi * no / adim)) / 2
         lr, hr, akis = (v.to(cihaz) for v in veri.yigin(yigin))
-        kayip = ((net(lr, akis) - hr).square() + 1e-6).sqrt().mean()
+        kayip = kayip_bul(net(lr, akis), hr)
         opt.zero_grad(set_to_none=True)
         kayip.backward()
         torch.nn.utils.clip_grad_norm_(net.parameters(), 0.5)

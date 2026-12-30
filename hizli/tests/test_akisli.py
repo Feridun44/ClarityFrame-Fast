@@ -124,6 +124,18 @@ class EgitimTest(unittest.TestCase):
         son = torch.load(self.kok / "derin.pt", weights_only=True)["model"]
         self.assertTrue(torch.allclose(son["cikis.0.weight"], eski.cikis[0].weight, atol=1e-4))
 
+    def test_deepening_keeps_the_fine_branch(self):
+        torch.manual_seed(3)
+        eski = AkisliAg(8, 1, ince=4)
+        for v in eski.parameters():
+            torch.nn.init.normal_(v, std=.05)
+        torch.save(dict(model=eski.state_dict(), mimari=eski.mimari), self.kok / "ince.pt")
+        lr, akis = torch.rand(1, 3, 3, 16, 16), torch.zeros(1, 3, 2, 16, 16)
+        for blok in (1, 2):
+            yeni = genislet(self.kok / "ince.pt", 8, blok)
+            self.assertEqual(yeni.mimari, dict(kanal=8, blok=blok, ince=4))
+            self.assertTrue(torch.allclose(yeni(lr, akis), eski(lr, akis), atol=1e-6))
+
     def test_loss_falls_and_resume_is_identical(self):
         def calis(ad, *duraklar):
             for d in duraklar:

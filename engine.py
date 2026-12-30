@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 from fractions import Fraction
+from functools import lru_cache
 from pathlib import Path
 
 FF = ['ffmpeg', '-nostdin', '-v', 'error', '-protocol_whitelist', 'file',
@@ -27,7 +28,7 @@ def probe(path):
         info = json.loads(subprocess.check_output([
             'ffprobe', '-v', 'error', '-protocol_whitelist', 'file',
             '-format_whitelist', FF[-1], '-select_streams', 'V:0',
-            '-show_entries', 'stream=width,height,duration,start_time'
+            '-show_entries', 'stream=width,height,duration,start_time,sample_aspect_ratio,avg_frame_rate,r_frame_rate,color_transfer'
             ':stream_side_data=rotation:stream_tags=rotate:format=duration,start_time',
             '-of', 'json', str(path)], stderr=subprocess.DEVNULL, timeout=30))
         stream, container = info['streams'][0], info['format']
@@ -43,11 +44,20 @@ def probe(path):
         rotation = next((side['rotation'] for side in stream.get('side_data_list', [])
                          if 'rotation' in side), stream.get('tags', {}).get('rotate', 0))
         width, height = stream['width'], stream['height']
+        sar = stream.get('sample_aspect_ratio', '1:1')
+        ratio = Fraction(sar.replace(':', '/')) if sar not in ('N/A', '0:1', '0:0') else Fraction(1)
+        if ratio <= 0 or min(width, height) <= 0:
+            raise ValueError('Invalid dimensions')
         # FFmpeg applies quarter-turn display rotation on decode; other angles keep the canvas.
         if abs(round(float(rotation))) % 180 == 90:
             width, height = height, width
-        return dict(width=width, height=height, duration=duration)
-    except (KeyError, IndexError, subprocess.SubprocessError) as error:
+            ratio = 1 / ratio
+        return dict(width=width, height=height, duration=duration, pixelAspect=float(ratio),
+                    regular=stream.get('avg_frame_rate') == stream.get('r_frame_rate')
+                    and stream.get('avg_frame_rate') not in (None, '0/0')
+                    and abs(float(stream.get('start_time', 0))) < .001,
+                    hdr=stream.get('color_transfer') in ('smpte2084', 'arib-std-b67'))
+    except (KeyError, IndexError, ZeroDivisionError, subprocess.SubprocessError) as error:
         raise ValueError('Invalid video') from error
 
 
@@ -63,10 +73,10 @@ def filters(strength, scale):
     return ','.join(chain)
 
 
-def frame(path, second, strength, scale=1):
+def frame(path, second, strength, scale=1, *, custom=None):
     if not math.isfinite(second) or second < 0:
         raise ValueError()
-    chain = filters(strength, scale) + ",scale='min(iw,1600)':-2"
+    chain = (custom or filters(strength, scale)) + ",scale='min(iw,1600)':-2"
 
     def grab(before, after=0.0):
         return subprocess.run(FF + ['-ss', f'{before:.6f}', '-i', str(path), '-ss', f'{after:.6f}',
@@ -240,6 +250,9 @@ def detail9_available():
 def fast_export(path: Path, target: Path, update, sharp=False, *, coreml=True):
     if not fast_size(probe(path)):
         raise ValueError('AI mode unavailable')
+    if sharp == 'faithful':
+        return run([str(FAST_PYTHON), '-m', 'hizli.faithful', str(Path(path).absolute()),
+                    str(Path(target).absolute()), '--height', '1080'], update, cwd=HERE)
     if sharp in MAXIMUM:
         if not animation_available() or not AUTO_MODEL.is_file():
             raise ValueError('Missing Maximum Quality runtime')
@@ -297,7 +310,7 @@ def fast_frame(path, second, sharp=False):
         first, ahead = max(0, last - 2), 2
     if sharp in ANIMATIONS:
         first, ahead = max(0, last - 1), 1
-    if sharp in MAXIMUM:
+    if sharp in MAXIMUM or sharp == 'faithful':
         first, ahead = max(0, last - 4), 4
     seek = ['-ss', f'{max(0, times[first] - 0.001):.6f}'] if timed else []
     pick = '' if timed else f'select=gte(n\\,{first}),'
@@ -313,9 +326,111 @@ def fast_frame(path, second, sharp=False):
         return still(['-i', str(big)], "reverse,scale='min(iw,1600)':-2")
 
 
-def export(path: Path, target: Path, strength, scale, update):
+def export(path: Path, target: Path, strength, scale, update, *, custom=None):
     command = FF + ['-i', str(path), '-map', '0:V:0', '-map', '0:a:0?',
-        '-vf', filters(strength, scale), '-c:v', 'libx264', '-preset', 'fast',
+        '-vf', custom or filters(strength, scale),
+        *(['-fps_mode', 'passthrough'] if custom else []),
+        '-c:v', 'libx264', '-preset', 'fast',
         '-crf', '14', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k',
         '-movflags', '+faststart', '-progress', 'pipe:1', '-n', str(target)]
     run(command, update)
+
+
+_MPS_CHECK = """
+import torch, cv2, sys
+if not torch.backends.mps.is_available():
+    sys.exit(2)
+x = torch.ones((1, 1, 8, 8), device="mps")
+y = torch.nn.functional.conv2d(x, x[:, :, :3, :3].contiguous())
+sys.exit(0 if y.device.type == "mps" and (y.cpu() == 9).all().item() else 3)
+"""
+
+
+@lru_cache(maxsize=1)
+def neural_error(python):
+    """Isolate native aborts and force a synchronized Metal computation."""
+    try:
+        result = subprocess.run([str(python), '-c', _MPS_CHECK], cwd=HERE, timeout=25,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    except subprocess.TimeoutExpired:
+        return 'PyTorch/MPS probe timed out'
+    except (OSError, subprocess.SubprocessError):
+        return 'Cannot start AI Python'
+    if b'Xbyak' in result.stderr and result.returncode:
+        return 'PyTorch Xbyak failure. Check the local Python runtime and Metal access.'
+    return {0: None, 2: 'Metal unavailable', 3: 'Metal convolution failed'}.get(
+        result.returncode, f'PyTorch/MPS probe failed ({result.returncode})')
+
+
+def neural_ready(python):
+    return neural_error(python) is None
+
+
+def full_hd(info):
+    """Fit low-resolution content into an oriented 1080p canvas, never shrink larger inputs."""
+    w, h = info['width'], info['height']
+    ratio = info.get('pixelAspect', 1)
+    if min(w, h) >= 1080 or max(w, h) > 1920:
+        return None
+    width, height = (1920, 1080) if w * ratio >= h else (1080, 1920)
+    factor = min(width / (w * ratio), height / h)
+    inner = [max(2, round(side * factor / 2) * 2) for side in (w * ratio, h)]
+    neural = (ratio == 1 and info.get('regular') and not info.get('hdr')
+              and 96 <= min(w, h) <= 480 and w * height == h * width
+              and bool(fast_size(info)) and neural_ready(FAST_PYTHON))
+    return dict(size=[width, height], fit=inner, neural=bool(neural))
+
+
+def hd_filter(plan, original=False):
+    w, h = plan['fit']
+    width, height = plan['size']
+    chain = f'scale={w}:{h}:flags=bicubic+accurate_rnd,setsar=1'
+    if not original:
+        chain += ',unsharp=5:5:0.30:5:5:0'
+    return chain + f',pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:black'
+
+
+def auto_frame(path, second, original=False):
+    plan = full_hd(probe(path))
+    if not plan:
+        raise ValueError('Not a low resolution input')
+    if plan['neural'] and not original:
+        try:
+            return fast_frame(path, second, 'faithful')
+        except (ValueError, OSError, subprocess.SubprocessError):
+            pass
+    return frame(path, second, 0, custom=hd_filter(plan, original))
+
+
+def auto_export(path, target, update, *, require_ai=False):
+    if require_ai:
+        neural_error.cache_clear()
+    info = probe(path)
+    plan = full_hd(info)
+    if not plan:
+        raise ValueError('Not a low resolution input')
+    if require_ai and not plan['neural']:
+        raise ValueError(neural_error(FAST_PYTHON) or 'Unsupported AI input or missing model')
+
+    def verify(file):
+        result = probe(file)
+        if [result['width'], result['height']] != plan['size'] or abs(result['duration'] - info['duration']) > .1:
+            raise ValueError('Unexpected video dimensions or duration')
+    with tempfile.TemporaryDirectory(dir=Path(target).parent) as folder:
+        tmp = Path(folder) / 'hd.mp4'
+        method = 'ffmpeg'
+        if plan['neural']:
+            try:
+                fast_export(path, tmp, update, 'faithful')
+                verify(tmp)
+                method = 'faithful'
+            except (ValueError, OSError, subprocess.SubprocessError):
+                if require_ai:
+                    raise
+                tmp.unlink(missing_ok=True)
+                update(0)
+        if method == 'ffmpeg':
+            export(path, tmp, 0, 1, update, custom=hd_filter(plan))
+            verify(tmp)
+        os.link(tmp, target)
+    return dict(method=method, size=plan['size'])

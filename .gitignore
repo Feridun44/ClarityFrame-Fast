@@ -6,3 +6,12 @@ gen/
 .DS_Store
 .env*
 veri
+
+# Local evaluation media and reports
+*.mp4
+*.mov
+*.mkv
+*.avi
+ocr.csv
+/local-review/
+/outputs/

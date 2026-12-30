@@ -73,6 +73,10 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(progress)
                 if route == 'result':
                     return self.reply(target, 'video/mp4')
+                if route == 'frame' and params.get('m') == ['fullhd']:
+                    with LOCK:
+                        data = engine.auto_frame(source, float(params['t'][0]), params.get('original') == ['1'])
+                    return self.reply(data, 'image/jpeg')
                 if route == 'frame' and params.get('m') == ['fast']:
                     return self.reply(self.fast_frame(float(params['t'][0]), sharp), 'image/jpeg')
                 if route == 'frame':
@@ -120,7 +124,8 @@ class Handler(BaseHTTPRequestHandler):
                     remaining -= len(block)
             info = engine.probe(incoming)
             incoming.replace(source)
-            self.reply(info | dict(fast=engine.fast_size(info), detail=engine.DETAIL_MODEL.is_file(),
+            target.unlink(missing_ok=True)
+            self.reply(info | dict(fullHD=engine.full_hd(info), fast=engine.fast_size(info), detail=engine.DETAIL_MODEL.is_file(),
                                    detail6=engine.DETAIL6_MODEL.is_file(),
                                    detail7=engine.DETAIL7_MODEL.is_file(),
                                    sizes8=[engine.resized(info['width'], info['height'], n) for n in (1080, 2160)],
@@ -144,7 +149,9 @@ class Handler(BaseHTTPRequestHandler):
         result = True
         temp = target.with_name('processing.mp4')
         temp.unlink(missing_ok=True)
-        if params.get('m') == ['fast']:
+        if params.get('m') == ['fullhd']:
+            result = engine.auto_export(source, temp, update, require_ai=params.get('require_ai') == ['1'])
+        elif params.get('m') == ['fast']:
             if sharp in ('detail', 'detail6', 'detail7', 'detail8', 'detail8-4k') and params.get('coreml') == ['0']:
                 engine.fast_export(source, temp, update, sharp, coreml=False)
             else:

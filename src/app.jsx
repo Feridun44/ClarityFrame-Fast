@@ -8,7 +8,10 @@ function App() {
   const [en, language] = useState(false),
     t = (tr, english) => (en ? english : tr);
   const [clip, setClip] = useState(null),
-    [uhd, setUhd] = useState(false);
+    [mode, setMode] = useState("auto"),
+    [method, setMethod] = useState("");
+  const uhd = mode === "4k";
+  const hd = mode === "auto" && clip?.fullHD;
   const [time, seek] = useState(0),
     [split, divide] = useState(50),
     [frames, show] = useState([]);
@@ -22,14 +25,16 @@ function App() {
   const ai = Boolean(clip?.fast);
   const automatic = ai && clip.automatic;
   const scale = clip && Math.min(clip.width, clip.height) <= 540 ? 2 : 1;
-  const options = automatic
-    ? "m=fast&k=4" + (uhd ? "&uhd=1" : "")
-    : ai
-      ? "m=fast&k=0"
-      : "s=" +
-        (clip && Math.min(clip.width, clip.height) > 720 ? 15 : 35) +
-        "&x=" +
-        scale;
+  const options = hd
+    ? "m=fullhd"
+    : automatic
+      ? "m=fast&k=4" + (uhd ? "&uhd=1" : "")
+      : ai
+        ? "m=fast&k=0"
+        : "s=" +
+          (clip && Math.min(clip.width, clip.height) > 720 ? 15 : 35) +
+          "&x=" +
+          scale;
   async function post(route, body) {
     const response = await fetch(route, { method: "POST", body });
     if (!response.ok) throw Error();
@@ -44,7 +49,8 @@ function App() {
       const info = await post("upload", file);
       show([]);
       seek(0);
-      setUhd(false);
+      setMode(info.fullHD ? "auto" : "model");
+      setMethod("");
       setScenes([]);
       setClip({ ...info, id: Date.now(), name: file.name });
     } catch {
@@ -59,7 +65,10 @@ function App() {
     const timer = setTimeout(
       async () => {
         const url = "frame?id=" + clip.id + "&t=" + time + "&";
-        const pair = [url + "s=0&x=1", url + options].map((src) => {
+        const pair = [
+          url + (hd ? "m=fullhd&original=1" : "s=0&x=1"),
+          url + options,
+        ].map((src) => {
           const img = new Image();
           img.src = src;
           return img;
@@ -97,6 +106,7 @@ function App() {
     try {
       const result = await post("export?" + options);
       setScenes(result.scenes || []);
+      setMethod(result.method || "");
       done(true);
     } catch {
       fail(true);
@@ -222,40 +232,78 @@ function App() {
         <aside>
           <h3>{t("Otomatik iyileştirme", "Automatic enhancement")}</h3>
           <p className="note">
-            {!clip || automatic
-              ? t(
-                  "Hareket bulanıklığını ve titreşimi azaltmak için komşu kareler hizalanır. Üretilen ayrıntılar kaynaktan farklı olabilir.",
-                  "Neighboring frames are aligned to reduce motion blur and flicker. Generated details may differ from the source.",
-                )
-              : ai
-                ? t(
-                    "Sahne modelleri eksik. Yerel büyütme modeli kullanılacak.",
-                    "Scene models missing. Using the local upscaler.",
-                  )
-                : t(
-                    "Yapay zekâ kullanılamıyor veya kısa kenar 720 pikseli aşıyor. FFmpeg ile temel düzeltme uygulanacak.",
-                    "AI unavailable or short side above 720 pixels. Using basic FFmpeg correction.",
+            {hd ? (
+              <>
+                {t("Otomatik Full HD", "Automatic Full HD")} · {clip.width} ×{" "}
+                {clip.height} → {hd.size.join(" × ")}
+                <br />
+                {(ready ? method === "faithful" : hd.neural)
+                  ? t(
+                      "Yerel model, komşu kareleri kullanır. Üretilen ayrıntı tekrar modele verilmez.",
+                      "The local model uses neighboring frames without recycling generated details.",
+                    )
+                  : t(
+                      "FFmpeg ile tek geçişli büyütme ve hafif netleştirme.",
+                      "Single-pass FFmpeg scaling with light sharpening.",
+                    )}
+                {hd.fit.some((v, i) => v !== hd.size[i]) &&
+                  t(
+                    " Görüntü kırpılmadan sığdırılır. Kenarlarda boşluk kalabilir.",
+                    " Fit without cropping. Black bars may appear.",
                   )}
+              </>
+            ) : !clip || automatic ? (
+              t(
+                "Hareket bulanıklığını ve titreşimi azaltmak için komşu kareler hizalanır. Üretilen ayrıntılar kaynaktan farklı olabilir.",
+                "Neighboring frames are aligned to reduce motion blur and flicker. Generated details may differ from the source.",
+              )
+            ) : ai ? (
+              t(
+                "Sahne modelleri eksik. Yerel büyütme modeli kullanılacak.",
+                "Scene models missing. Using the local upscaler.",
+              )
+            ) : (
+              t(
+                "Yapay zekâ kullanılamıyor veya kısa kenar 720 pikseli aşıyor. FFmpeg ile temel düzeltme uygulanacak.",
+                "AI unavailable or short side above 720 pixels. Using basic FFmpeg correction.",
+              )
+            )}
           </p>
-          {automatic && (
+          {(automatic || hd || clip?.fullHD) && (
             <>
               <small>{t("ÇIKTI ÇÖZÜNÜRLÜĞÜ", "OUTPUT RESOLUTION")}</small>
               <div className="sizes">
-                {[false, true].map((high) => (
+                {[
+                  ...(clip.fullHD ? [["auto", "Full HD"]] : []),
+                  ...(ai
+                    ? [
+                        [
+                          "model",
+                          automatic
+                            ? clip.fullHD
+                              ? t("Sahne AI", "Scene AI")
+                              : "1080p"
+                            : t("Model", "Model"),
+                        ],
+                      ]
+                    : []),
+                  ...(automatic ? [["4k", "4K"]] : []),
+                ].map(([id, label]) => (
                   <button
-                    key={String(high)}
-                    className={uhd === high ? "active" : ""}
-                    aria-pressed={uhd === high}
+                    key={id}
+                    className={mode === id ? "active" : ""}
+                    aria-pressed={mode === id}
                     disabled={!!busy}
                     onClick={() => {
-                      if (uhd === high) return;
-                      setUhd(high);
+                      if (mode === id) return;
+                      setMode(id);
+                      setMethod("");
                       done(false);
                       show([]);
                       setScenes([]);
                     }}
                   >
-                    {high ? "4K" : "1080p"}
+                    {label}
                   </button>
                 ))}
               </div>
@@ -265,13 +313,15 @@ function App() {
             MP4 · H.264
             <span>
               {clip &&
-                (ai
-                  ? (automatic ? clip.sizes8[Number(uhd)] : clip.fast).join(
-                      " × ",
-                    )
-                  : Math.floor((clip.width * scale) / 2) * 2 +
-                    " × " +
-                    Math.floor((clip.height * scale) / 2) * 2)}
+                (hd
+                  ? hd.size.join(" × ")
+                  : ai
+                    ? (automatic ? clip.sizes8[Number(uhd)] : clip.fast).join(
+                        " × ",
+                      )
+                    : Math.floor((clip.width * scale) / 2) * 2 +
+                      " × " +
+                      Math.floor((clip.height * scale) / 2) * 2)}
             </span>
           </div>
           {ready && scenes.length > 0 && (
@@ -304,7 +354,9 @@ function App() {
             >
               {busy === "encode"
                 ? progress + "%"
-                : t("Kaliteyi Artır", "Enhance video")}{" "}
+                : hd
+                  ? t("Full HD oluştur", "Create Full HD")
+                  : t("Kaliteyi Artır", "Enhance video")}{" "}
               ↗
             </button>
           )}
