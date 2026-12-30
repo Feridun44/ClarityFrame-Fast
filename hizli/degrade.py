@@ -5,6 +5,7 @@ import cv2
 import numpy as np
 
 from engine import model_filter, resized
+from hizli.akis import KESME, akis_bul
 
 FILTRE = {"area": cv2.INTER_AREA, "bikubik": cv2.INTER_CUBIC,
           "lanczos": cv2.INTER_LANCZOS4}
@@ -73,12 +74,46 @@ def dusuk(kareler, rng):
     return _site(kareler, rng, int(rng.choice([144, 240, 288], p=[.45, .45, .1])))
 
 
-def _site(kareler, rng, kisa=None):
+def bulandir(kareler, obturator, ornek=9):
+    """Hareket bulanıklığı: kareyi akışı boyunca, kare aralığının `obturator` katı kadar ortalar."""
+    _, h, w, _ = kareler.shape
+    y, x = np.indices((h, w), np.float32)
+    cikti = []
+    for i, k in enumerate(kareler):
+        akis = KESME
+        for j in (i + 1, i - 1):  # Son karede veya kesmede önceki kareye bakar.
+            if 0 <= j < len(kareler):
+                akis = akis_bul(k, kareler[j])
+                if akis[0, 0, 0] != KESME:
+                    break
+        if np.ndim(akis) == 0 or akis[0, 0, 0] == KESME:
+            cikti.append(k)
+            continue
+        akis = cv2.GaussianBlur(akis, (0, 0), 3)
+        top = sum(cv2.remap(k, x + s * akis[..., 0], y + s * akis[..., 1], cv2.INTER_LINEAR,
+                            borderMode=cv2.BORDER_REFLECT).astype(np.float32)
+                  for s in np.linspace(-obturator / 2, obturator / 2, ornek, dtype=np.float32))
+        cikti.append(np.rint(top / ornek).astype(np.uint8))
+    return np.stack(cikti)
+
+
+def hareket(kareler, rng):
+    """Telefon çekimi: hareket bulanıklığı ve sensör gürültüsü, ardından site sıkıştırması."""
+    cv2.setNumThreads(1)
+    obturator, gurultu = float(rng.uniform(.2, 1)), float(rng.uniform(0, 4))
+    k = bulandir(kareler, obturator)
+    k = np.clip(np.rint(k + rng.normal(0, gurultu, k.shape)), 0, 255).astype(np.uint8)
+    # Gürültü ve küçük kırpım çok bit yer: düşük hızda görüntü bloklara dağılıyordu.
+    lr, a = _site(k, rng, bpp=(.12, .5))
+    return lr, a | dict(sinif="hareket", obturator=obturator, gurultu=gurultu)
+
+
+def _site(kareler, rng, kisa=None, bpp=None):
     cv2.setNumThreads(1)
     _, h, w, _ = kareler.shape
     boy = resized(w, h, kisa) if kisa else None
     buyut = (w//3, h//3) if kisa else None
-    alt, ust = (.03, .15) if kisa else (.02, .1)
+    alt, ust = bpp or ((.03, .15) if kisa else (.02, .1))
     a = dict(sinif="dusuk" if kisa else "internet", filtre=str(rng.choice(list(FILTRE))), sigma=rng.uniform(0, .8),
              crf=int(rng.integers(18, 29)), bpp=float(np.exp(rng.uniform(np.log(alt), np.log(ust)))))
     if kisa:

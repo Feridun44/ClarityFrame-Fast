@@ -1,5 +1,7 @@
 # ClarityFrame
 
+Desteklenen videolarda varsayılan seçenek Otomatik Full HD. [V5M ve önceki araştırma araçları](docs/v5.md) ayrı çalışır.
+
 [English](README.md) | Türkçe
 
 ClarityFrame, düşük kaliteli videoyu kendi Mac'inizde 1080p'ye, 720p videoyu ise 4K'ya büyütür. Bu proje için eğitilmiş küçük bir model kullanır. Videonuz bilgisayarınızdan çıkmaz.
@@ -10,9 +12,9 @@ ClarityFrame, düşük kaliteli videoyu kendi Mac'inizde 1080p'ye, 720p videoyu 
 
 ## Sonuçlar
 
-Gerçek 1080p videoya benzerlik, eğitim ve doğrulama kümelerinde olmayan, indirilmiş dört 360p videoda SSIM ile ölçüldü. Yüksek olan daha yakındır, 1.000 birebir aynı demektir. Uygulama her zaman **Maksimum Kalite** kullanır. **Doğal** yalın modeldir ve komut satırından kullanılır.
+Gerçek 1080p videoya benzerlik, eğitim ve doğrulama kümelerinde olmayan, indirilmiş dört 360p videoda SSIM ile ölçüldü. Yüksek olan daha yakındır, 1.000 birebir aynı demektir. Bu ölçümler **Maksimum Kalite** moduna aittir. **Doğal** yalın modeldir ve komut satırından kullanılır.
 
-| Video | Maksimum Kalite (uygulama) | Doğal | realesrgan-x4plus | realesr-animevideov3 | Bikübik |
+| Video | Maksimum Kalite | Doğal | realesrgan-x4plus | realesr-animevideov3 | Bikübik |
 |---|---|---|---|---|---|
 | Galata | .679 | **.708** | .684 | .682 | .680 |
 | İnsanlar | .825 | **.849** | .792 | .815 | .831 |
